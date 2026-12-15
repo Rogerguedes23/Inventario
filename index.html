@@ -1,0 +1,1942 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventário - Casa Teruya</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --vermelho: #BD0000;
+      --laranja: #FF8A0D;
+      --verde: #002F1B;
+      --rosa: #F9D2DB;
+      --cinza-claro: #F2EFED;
+      --terracota: #A82E29;
+      --verde-medio: #3A8E5C;
+      --vinho: #4F0B0B;
+      --amarelo: #FEBD63;
+      --cinza-medio: #4E4E4C;
+      --cinza-escuro: #212121;
+      --borda: #E4DEDA;
+      --fonte: 'Cera Pro', 'Hanken Grotesk', Verdana, sans-serif;
+      --seta: 16px;
+    }
+
+    * { box-sizing: border-box; font-family: var(--fonte); }
+    body { margin: 0; background: var(--cinza-claro); color: var(--cinza-escuro); font-size: 14px; line-height: 1.4; }
+    button { font: inherit; cursor: pointer; border: none; }
+    .oculto { display: none !important; }
+
+    /* ================= Topo ================= */
+    .topo {
+      background: #fff;
+      border-bottom: 4px solid var(--vermelho);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .topo .logo { height: 40px; width: auto; display: block; }
+    .topo .espaco { flex: 1; }
+    .sync {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 700; color: var(--verde-medio);
+    }
+    .sync::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+    .sync.pend { color: var(--terracota); }
+
+    .switch { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--verde); cursor: pointer; user-select: none; }
+    .switch input { display: none; }
+    .switch i { width: 38px; height: 22px; border-radius: 22px; background: #CFC8C4; position: relative; transition: background .15s; flex: none; }
+    .switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+    .switch input:checked + i { background: var(--vermelho); }
+    .switch input:checked + i::after { left: 19px; }
+
+    .pagina { max-width: 920px; margin: 0 auto; padding: 20px 16px 60px; }
+
+    /* ================= Duas-Setas ================= */
+    .duas-setas { display: flex; min-height: 72px; margin-bottom: 16px; }
+    .duas-setas > div { display: flex; flex-direction: column; justify-content: center; padding: 12px 22px; }
+    .seta-a {
+      flex: 1.3; background: var(--verde); color: #fff;
+      clip-path: polygon(0 0, calc(100% - 36px) 0, 100% 50%, calc(100% - 36px) 100%, 0 100%);
+      padding-right: 52px !important;
+    }
+    .seta-b {
+      flex: 1; background: var(--laranja); color: var(--verde);
+      margin-left: -36px; padding-left: 54px !important;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 36px 50%);
+      align-items: flex-end; text-align: right;
+    }
+    .seta-a small, .seta-b small { font-size: 12px; font-weight: 500; opacity: .9; }
+    .seta-a strong { font-size: 19px; font-weight: 700; line-height: 1.2; }
+    .seta-b strong { font-size: 24px; font-weight: 900; text-transform: uppercase; line-height: 1.1; }
+
+    /* ================= Blocos ================= */
+    .bloco { background: #fff; border-radius: 6px; border: 1px solid var(--borda); margin-bottom: 16px; }
+    .bloco-corpo { padding: 18px 20px; }
+    .titulo {
+      display: flex; align-items: center; gap: 10px;
+      margin: 0 0 14px; font-size: 14px; font-weight: 700; color: var(--verde);
+      text-transform: uppercase; letter-spacing: .4px;
+    }
+    .titulo::before {
+      content: ''; width: 11px; height: 13px; background: var(--vermelho); flex: none;
+      clip-path: polygon(0 0, 50% 0, 100% 50%, 50% 100%, 0 100%);
+    }
+
+    details.config summary {
+      list-style: none; cursor: pointer; padding: 14px 20px;
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    details.config summary::-webkit-details-marker { display: none; }
+    details.config summary .titulo { margin: 0; }
+    details.config summary .resumo-config { color: var(--cinza-medio); font-size: 13px; flex: 1; }
+    details.config summary .seta-abre { color: var(--vermelho); font-weight: 900; transition: transform .15s; }
+    details.config[open] summary .seta-abre { transform: rotate(90deg); }
+    details.config[open] summary { border-bottom: 1px solid var(--cinza-claro); }
+    .chip-alerta { background: var(--rosa); color: var(--vinho); font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; }
+    .chip-ok { background: #E3F1E8; color: var(--verde); font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; }
+
+    .grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .grade .larga { grid-column: span 2; }
+    .grade .toda { grid-column: 1 / -1; }
+
+    label.rot { display: block; font-size: 12px; font-weight: 700; color: var(--verde); margin-bottom: 5px; }
+    label.rot .obr { color: var(--vermelho); }
+    input[type="text"], input[type="number"], select {
+      width: 100%; padding: 10px 12px; font-size: 14px;
+      border: 1px solid var(--borda); border-radius: 4px; background: #fff; color: var(--cinza-escuro);
+    }
+    input[type="file"] { width: 100%; font-size: 13px; padding: 8px; border: 1px dashed var(--borda); border-radius: 4px; background: #FBFAF9; }
+    input:focus, select:focus { outline: none; border-color: var(--vermelho); box-shadow: 0 0 0 3px rgba(189,0,0,.12); }
+    .faltando { border-color: var(--vermelho) !important; background: #FFF5F7 !important; }
+    .check { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 8px; cursor: pointer; }
+    .check input { accent-color: var(--vermelho); }
+    .nota { font-size: 12px; color: var(--cinza-medio); margin: 6px 0 0; }
+    .nota.ok { color: var(--verde-medio); font-weight: 700; }
+    .nota.err { color: var(--vermelho); font-weight: 700; }
+    .btn-link { background: none; color: var(--verde); font-weight: 700; font-size: 13px; text-decoration: underline; padding: 0; }
+
+    /* ================= Seletor de contagem ================= */
+    .contagens { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 16px; }
+    .btn-contagem {
+      background: #fff; color: var(--verde); text-align: left;
+      padding: 12px 28px 12px 30px; margin-right: -12px;
+      clip-path: polygon(0 0, calc(100% - var(--seta)) 0, 100% 50%, calc(100% - var(--seta)) 100%, 0 100%, var(--seta) 50%);
+      transition: background .15s;
+    }
+    .btn-contagem:first-child { padding-left: 16px; clip-path: polygon(0 0, calc(100% - var(--seta)) 0, 100% 50%, calc(100% - var(--seta)) 100%, 0 100%); }
+    .btn-contagem b { display: block; font-size: 17px; font-weight: 900; }
+    .btn-contagem span { font-size: 12px; font-weight: 500; opacity: .85; }
+    .btn-contagem .pal { font-style: normal; }
+    .btn-contagem:hover { background: var(--rosa); }
+    .btn-contagem.ativa { background: var(--vermelho); color: #fff; }
+    .btn-contagem .fila { display: inline-block; min-width: 20px; text-align: center; font-weight: 900; background: var(--laranja); color: var(--verde); border-radius: 99px; padding: 0 6px; margin-left: 4px; opacity: 1; }
+
+    /* ================= Bipe ================= */
+    .bipe { display: grid; grid-template-columns: 1fr 2.4fr 1fr; gap: 12px; }
+    .bipe input { font-size: 22px; font-weight: 700; padding: 14px; height: 58px; }
+    .bipe #corredor { text-transform: uppercase; background: #FFF6EC; border-color: #F3C08A; text-align: center; }
+    .bipe #qtd { text-align: center; }
+
+    .produto {
+      margin-top: 14px; padding: 14px 16px; border-radius: 4px;
+      background: var(--cinza-claro); border-left: 5px solid var(--verde);
+      min-height: 62px;
+    }
+    .produto .nome { font-size: 17px; font-weight: 700; color: var(--verde); }
+    .produto .det { font-size: 12px; color: var(--cinza-medio); margin-top: 2px; }
+    .produto.sucesso { background: #E3F1E8; border-left-color: var(--verde-medio); }
+    .produto.bloqueado { background: var(--vermelho); border-left-color: var(--vinho); }
+    .produto.bloqueado .nome, .produto.bloqueado .det { color: #fff; }
+    .produto.atencao { background: #FFF1E0; border-left-color: var(--laranja); }
+
+    .acoes { display: flex; align-items: center; gap: 16px; margin-top: 14px; flex-wrap: wrap; }
+    .c-cod { position: relative; }
+    .sugestoes {
+      display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 15; margin-top: 4px;
+      background: #fff; border: 1px solid var(--borda); border-top: 3px solid var(--vermelho); border-radius: 0 0 6px 6px;
+      max-height: 340px; overflow-y: auto; box-shadow: 0 10px 28px rgba(0,0,0,.16);
+    }
+    .sugestoes.aberta { display: block; }
+    .sug-info { padding: 8px 12px; font-size: 12px; color: var(--cinza-medio); background: var(--cinza-claro); position: sticky; top: 0; }
+    .sug { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid var(--cinza-claro); border-left: 4px solid transparent; }
+    .sug:hover { background: #FDF3F5; }
+    .sug.ativa { background: #FDF3F5; border-left-color: var(--vermelho); }
+    .sug b { display: block; font-size: 14px; color: var(--verde); }
+    .sug small { font-size: 12px; color: var(--cinza-medio); }
+    .sug .ja { color: var(--terracota); font-weight: 700; }
+
+    .btn-add {
+      background: var(--vermelho); color: #fff; font-size: 16px; font-weight: 700;
+      padding: 14px 44px 14px 22px; border-radius: 4px 0 0 4px;
+      clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%);
+    }
+    .btn-add:hover { background: var(--terracota); }
+
+    /* ================= Progresso ================= */
+    .progresso { display: grid; grid-template-columns: repeat(5, 1fr); }
+    .progresso > div { padding: 14px 16px; border-right: 1px solid var(--cinza-claro); }
+    .progresso > div:last-child { border-right: none; }
+    .progresso b { display: block; font-size: 26px; font-weight: 900; line-height: 1.1; color: var(--verde); }
+    .progresso span { font-size: 12px; color: var(--cinza-medio); }
+    .progresso .v-ok b { color: var(--verde-medio); }
+    .progresso .v-f2 b { color: #C86A00; }
+    .progresso .v-f3 b { color: var(--vermelho); }
+
+    /* ================= Abas ================= */
+    .abas { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--borda); overflow-x: auto; }
+    .aba { background: none; color: var(--cinza-medio); font-weight: 700; font-size: 14px; padding: 14px 12px; border-bottom: 3px solid transparent; white-space: nowrap; }
+    .aba.ativa { color: var(--vermelho); border-bottom-color: var(--vermelho); }
+    .aba .n { background: var(--vermelho); color: #fff; border-radius: 99px; font-size: 11px; padding: 1px 7px; margin-left: 4px; }
+    .painel { display: none; padding: 16px 20px 20px; }
+    .painel.ativo { display: block; }
+
+    .barra-filtros { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    .barra-filtros input { flex: 1; min-width: 180px; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { background: var(--cinza-claro); color: var(--cinza-medio); font-size: 12px; font-weight: 700; padding: 7px 12px; border-radius: 99px; }
+    .chip.ativo { background: var(--verde); color: #fff; }
+
+    /* ================= Tabelas ================= */
+    .tabela { overflow: auto; max-height: 480px; border: 1px solid var(--cinza-claro); border-radius: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { position: sticky; top: 0; z-index: 1; background: var(--verde); color: #fff; text-align: left; font-weight: 700; padding: 10px 12px; white-space: nowrap; }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--cinza-claro); vertical-align: middle; }
+    th.n, td.n { text-align: right; }
+    tbody tr:hover { background: #FDF3F5; }
+    td.vazio { text-align: center; color: var(--cinza-medio); padding: 34px 12px; }
+    td .p-nome { font-weight: 700; }
+    td .p-cod { font-size: 11px; color: var(--cinza-medio); }
+    td.qt { font-weight: 900; font-size: 15px; }
+    .oc { color: #B9B1AC; letter-spacing: 1px; }
+    .dif-pos { color: var(--verde-medio); font-weight: 700; }
+    .dif-neg { color: var(--vermelho); font-weight: 700; }
+
+    .tag { display: inline-block; font-size: 11px; font-weight: 900; padding: 2px 7px; border-radius: 3px; color: #fff; }
+    .t1 { background: var(--vermelho); }
+    .t2 { background: var(--laranja); color: var(--verde); }
+    .t3 { background: var(--verde); }
+    .cor { display: inline-block; font-weight: 700; font-size: 12px; padding: 2px 8px; border-radius: 3px; background: #FFF1E0; color: var(--vinho); }
+    .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
+    .s-ok { background: #E3F1E8; color: var(--verde); }
+    .s-f2 { background: #FFE2BF; color: var(--vinho); }
+    .s-f3 { background: var(--vermelho); color: #fff; }
+    .s-nc { background: var(--cinza-claro); color: var(--cinza-medio); }
+    .env { color: var(--verde-medio); font-weight: 900; }
+    .nenv { color: #C9C1BC; }
+    .btn-x { background: none; color: var(--vermelho); font-size: 15px; padding: 4px 8px; border-radius: 4px; }
+    .btn-x:hover { background: var(--rosa); }
+    .btn-x:disabled { opacity: .45; cursor: not-allowed; }
+
+    /* ================= Acuracidade ================= */
+    .destaques { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+    .destaque { background: var(--cinza-claro); border-radius: 4px; padding: 14px 16px; }
+    .destaque b { display: block; font-size: 30px; font-weight: 900; color: var(--verde); line-height: 1.1; }
+    .destaque span { font-size: 12px; color: var(--cinza-medio); }
+    .sub { font-size: 13px; font-weight: 700; color: var(--verde); text-transform: uppercase; margin: 18px 0 8px; }
+    .barra { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+    .barra .fundo { flex: 1; height: 8px; background: var(--cinza-claro); border-radius: 4px; overflow: hidden; }
+    .barra .fundo i { display: block; height: 100%; border-radius: 4px; }
+    .barra b { min-width: 48px; text-align: right; }
+    .up { color: var(--verde-medio); font-weight: 700; }
+    .down { color: var(--vermelho); font-weight: 700; }
+
+    /* ================= Fechamento ================= */
+    .fechar-status { padding: 14px 16px; border-radius: 4px; background: var(--cinza-claro); font-weight: 500; margin-bottom: 16px; border-left: 5px solid var(--cinza-medio); }
+    .fechar-status.ok { background: #E3F1E8; border-left-color: var(--verde-medio); color: var(--verde); }
+    .fechar-status.pend { background: #FFF1E0; border-left-color: var(--laranja); color: var(--vinho); }
+    .exportes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .exporte { text-align: left; background: #fff; border: 1px solid var(--borda); border-radius: 6px; padding: 14px 16px; border-top: 4px solid var(--vermelho); }
+    .exporte:hover { background: #FDF3F5; }
+    .exporte b { display: block; color: var(--verde); font-size: 15px; margin-bottom: 3px; }
+    .exporte span { font-size: 12px; color: var(--cinza-medio); }
+    .exporte.e2 { border-top-color: var(--laranja); }
+    .exporte.e3 { border-top-color: var(--verde); }
+    .perigo { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--cinza-claro); }
+    .btn-perigo { background: #fff; color: var(--vermelho); border: 1px solid var(--vermelho); font-weight: 700; padding: 9px 14px; border-radius: 4px; }
+    .btn-perigo:hover { background: var(--rosa); }
+
+    .rodape { text-align: center; font-size: 12px; color: var(--cinza-medio); margin-top: 26px; }
+    .rodape b { color: var(--vermelho); }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px);
+      background: var(--verde); color: #fff; font-weight: 700; padding: 12px 18px; border-radius: 6px;
+      box-shadow: 0 6px 20px rgba(0,0,0,.2); opacity: 0; pointer-events: none; transition: all .2s; max-width: 90vw; z-index: 10;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast.erro { background: var(--vermelho); }
+
+    /* ================= PIN do supervisor ================= */
+    .modal-fundo {
+      position: fixed; inset: 0; background: rgba(0, 47, 27, .55); z-index: 20;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-fundo.aberto { display: flex; }
+    .modal { background: #fff; border-radius: 8px; width: 100%; max-width: 340px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+    .modal-topo {
+      background: var(--vermelho); color: #fff; padding: 16px 44px 16px 20px;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+      position: relative;
+    }
+    .modal-topo::after {
+      content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 36px; background: var(--laranja);
+      clip-path: polygon(40% 0, 100% 0, 100% 100%, 40% 100%, 0 50%);
+    }
+    .modal-topo b { display: block; font-size: 18px; }
+    .modal-topo span { font-size: 12px; opacity: .9; }
+    .modal-corpo { padding: 20px; }
+    .modal-corpo input {
+      font-size: 26px; font-weight: 900; letter-spacing: 8px; text-align: center; text-transform: uppercase;
+      padding: 12px; height: 60px;
+    }
+    .modal-msg { min-height: 20px; font-size: 13px; font-weight: 700; color: var(--vermelho); margin: 8px 0 0; text-align: center; }
+    .modal-botoes { display: flex; gap: 10px; margin-top: 14px; }
+    .modal-botoes button { flex: 1; padding: 12px; border-radius: 4px; font-weight: 700; font-size: 14px; }
+    .btn-cancelar { background: var(--cinza-claro); color: var(--verde); }
+    .btn-entrar { background: var(--verde); color: #fff; }
+    .btn-entrar:disabled { opacity: .5; cursor: not-allowed; }
+    .switch .cadeado { font-style: normal; font-size: 12px; }
+
+    @keyframes treme { 0%,100% { transform: translateX(0) } 25% { transform: translateX(-6px) } 75% { transform: translateX(6px) } }
+    .treme { animation: treme .25s 2; }
+
+    @media (max-width: 720px) {
+      .grade, .destaques, .exportes { grid-template-columns: 1fr; }
+      .grade .larga { grid-column: auto; }
+      .bipe { grid-template-columns: 1fr 1fr; }
+      .bipe .c-cod { grid-column: 1 / -1; order: -1; }
+      .progresso { grid-template-columns: repeat(3, 1fr); }
+      .progresso > div:nth-child(3) { border-right: none; }
+      .progresso > div:nth-child(n+4) { border-top: 1px solid var(--cinza-claro); }
+      .duas-setas { flex-direction: column; }
+      .duas-setas > div { clip-path: none !important; margin: 0 !important; padding: 10px 16px !important; align-items: flex-start; text-align: left; }
+      .btn-contagem { padding: 10px 20px 10px 24px; }
+      .btn-contagem span, .btn-contagem .pal { display: none; }
+      .btn-contagem b { font-size: 20px; }
+      .topo { padding: 10px 14px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== Topo ===== -->
+  <header class="topo">
+    <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="392.6 489.1 1134.8 269" role="img" aria-label="Casa Teruya">
+      <path fill="#002F1B" d="M 649.6 643.3 L 649.6 756.3 L 495.4 756.3 L 495.4 643.3 L 572.5 566.2 Z"/>
+      <path fill="#BD0000" d="M 495.4 643.3 L 392.6 643.3 L 392.6 489.1 L 471.1 489.1 C 486.7 489.1 501.6 495.3 512.6 506.3 L 572.5 566.2 Z"/>
+      <path fill="#FF8A0D" d="M 649.6 643.3 L 752.3 643.3 L 752.3 489.1 L 673.8 489.1 C 658.3 489.1 643.4 495.3 632.4 506.3 L 572.5 566.2 Z"/>
+      <path fill="#002F1B" d="M 942.5 563.3 C 934.5 570.3 923.9 576 911.4 576 C 895.5 576 884.8 565.7 884.8 547.4 C 884.8 528.8 895.5 518.5 910.2 518.5 C 922.5 518.5 927.5 526 927.7 537.8 L 956.9 537.8 C 956.9 537.8 956.9 533.3 956.9 531.8 C 956.6 505.4 939.8 489.1 910.7 489.1 C 877.4 489.1 851.9 510.7 851.9 547.4 C 851.9 583.8 877.4 605.4 910.7 605.4 C 929.5 605.4 946.9 596.7 957.1 587.1 Z"/>
+      <path fill="#002F1B" d="M 1258.9 490.5 L 1221.2 490.5 L 1178.8 603.6 L 1211 603.6 L 1217.7 584.4 L 1261.7 584.4 L 1268.5 603.6 L 1300.8 603.6 Z M 1224.8 561 L 1239.9 518.3 L 1255.1 561 Z"/>
+      <path fill="#002F1B" d="M 1114.7 556 C 1096.6 550.8 1088.3 541.3 1088.3 525.4 C 1088.3 504.9 1104.8 489.1 1135.5 489.1 C 1151.5 489.1 1167.6 493.3 1176.5 498.1 L 1167.6 525.5 C 1158.7 519.9 1145.2 515.6 1134.2 515.6 C 1124.7 515.6 1120.6 518.7 1120.6 523.4 C 1120.6 527 1122.9 528.9 1128.9 530.7 L 1148.2 536.5 C 1169.3 543 1178.5 552.6 1178.5 568 C 1178.5 589.9 1160.3 605.4 1131.2 605.4 C 1114.4 605.4 1097.6 599.7 1090 595.6 L 1097.5 567.8 C 1106.4 573.6 1119.9 578.9 1131.9 578.9 C 1141 578.9 1145.9 574.9 1145.9 569.9 C 1145.9 566 1142 563.6 1135.5 561.8 Z"/>
+      <path fill="#002F1B" d="M 1041 490.5 L 1003.2 490.5 L 960.8 603.6 L 993.1 603.6 L 999.7 584.4 L 1043.8 584.4 L 1050.6 603.6 L 1082.9 603.6 Z M 1006.9 561 L 1022 518.3 L 1037.2 561 Z"/>
+      <path fill="#BD0000" d="M 1227.3 705.1 C 1227.3 719.9 1234.8 728.7 1248.9 728.7 C 1263.2 728.7 1270.9 719.6 1270.9 705 L 1270.9 643.3 L 1302.8 643.3 L 1302.8 707.3 C 1302.8 734.5 1283.5 758 1248.9 758 C 1214.5 758 1195.4 736.7 1195.4 707.3 L 1195.4 643.3 L 1227.3 643.3 Z"/>
+      <path fill="#BD0000" d="M 1056.8 671 L 1056.8 643.3 L 964.9 643.3 L 964.9 756.3 L 1056.8 756.3 L 1056.8 728.6 L 995.4 728.6 L 995.4 712.3 L 1044.6 712.3 L 1044.6 686.2 L 995.4 686.2 L 995.4 671 Z"/>
+      <path fill="#BD0000" d="M 1169.7 729.2 C 1162.6 727.7 1150.2 716.6 1148.6 714.3 C 1164.5 710.2 1176.4 697.8 1176.4 680.9 C 1176.4 655.6 1155.8 643.3 1134.2 643.3 L 1076.6 643.3 L 1076.6 756.3 L 1108.5 756.3 L 1108.5 715.7 C 1108.5 715.7 1109.7 715.6 1110 715.8 C 1138.3 739 1149.2 763.6 1187 756.7 L 1187 729.4 C 1182.3 729.9 1176.9 730.7 1169.7 729.2 M 1131.1 694.2 L 1108.5 694.2 L 1108.5 671.1 L 1131.1 671.1 C 1138.8 671.1 1143.4 676.2 1143.4 682.9 C 1143.4 689.1 1138.8 694.2 1131.1 694.2"/>
+      <path fill="#BD0000" d="M 950.4 643.3 L 855.1 643.3 L 855.1 674.8 L 886.8 674.8 L 886.8 756.3 L 918.7 756.3 L 918.7 674.8 L 950.4 674.8 Z"/>
+      <path fill="#BD0000" d="M 1352.1 713.8 L 1308.7 643.3 L 1345.6 643.3 L 1368.1 684.5 L 1390.7 643.3 L 1427.4 643.3 L 1384 713.6 L 1384 756.3 L 1352.1 756.3 Z"/>
+      <path fill="#BD0000" d="M 1485.5 643.3 L 1447.8 643.3 L 1405.4 756.3 L 1437.6 756.3 L 1444.3 737.2 L 1488.3 737.2 L 1495.1 756.3 L 1527.4 756.3 Z M 1451.4 713.8 L 1466.6 671 L 1481.7 713.8 Z"/>
+    </svg>
+    <div class="espaco"></div>
+    <span id="statusSync" class="sync">Sincronizado</span>
+    <label class="switch" title="Mostra saldo do sistema e todas as contagens (pede PIN)">
+      <input type="checkbox" id="supervisor"><i></i> <em class="cadeado" id="cadeado">🔒</em> Supervisor
+    </label>
+  </header>
+
+  <main class="pagina">
+
+    <!-- ===== Banner Duas-Setas ===== -->
+    <div class="duas-setas">
+      <div class="seta-a">
+        <small id="bannerSub">Inventário</small>
+        <strong id="bannerInv">LOJA</strong>
+      </div>
+      <div class="seta-b">
+        <small id="bannerConf">Conferente</small>
+        <strong id="bannerContagem">1ª contagem</strong>
+      </div>
+    </div>
+
+    <!-- ===== Configuração ===== -->
+    <details class="bloco config" id="config">
+      <summary>
+        <h2 class="titulo">Configuração</h2>
+        <span class="resumo-config" id="resumoConfig"></span>
+        <span id="chipConfig"></span>
+        <span class="seta-abre">›</span>
+      </summary>
+      <div class="bloco-corpo">
+        <div class="grade">
+          <div>
+            <label class="rot" for="numInvent">Nº do inventário</label>
+            <input type="number" id="numInvent" placeholder="Ex: 1024">
+          </div>
+          <div>
+            <label class="rot" for="localContagem">Local</label>
+            <select id="localContagem">
+              <option value="LOJA">LOJA</option>
+              <option value="LOGISTICA">LOGISTICA</option>
+            </select>
+          </div>
+          <div>
+            <label class="rot" for="usuario">Conferente <span class="obr">*</span></label>
+            <input type="text" id="usuario" placeholder="Seu nome">
+          </div>
+          <div class="toda">
+            <label class="rot" for="arquivoBase">Planilha base do WinThor (.xls, .xlsx ou .csv)</label>
+            <input type="file" id="arquivoBase" accept=".xls,.xlsx,.csv">
+            <p class="nota" id="statusBase">Colunas: CODPROD, CODAUXILIAR, DESCRICAO, QT_LOJA, QT_LOGISTICA, DTEXCLUSAO.</p>
+            <label class="check"><input type="checkbox" id="incluirExcluidos"> Incluir produtos excluídos (DTEXCLUSAO preenchida)</label>
+          </div>
+          <div class="larga">
+            <label class="rot" for="apiUrl">Projeto Supabase (URL)</label>
+            <input type="text" id="apiUrl" readonly>
+          </div>
+          <div style="display:flex; align-items:flex-end">
+            <button type="button" class="btn-link" onclick="testarConexaoAPI()">Testar conexão</button>
+          </div>
+          <p class="nota toda" id="statusApi" style="margin-top:-6px"></p>
+        </div>
+      </div>
+    </details>
+
+    <!-- ===== Contagem ===== -->
+    <div class="contagens">
+      <button type="button" class="btn-contagem ativa" data-c="1"><b>1ª <i class="pal">contagem</i></b><span>Tudo, uma vez cada</span></button>
+      <button type="button" class="btn-contagem" data-c="2"><b>2ª <i class="pal">contagem</i> <em class="fila" id="fila2">0</em></b><span>Não bateu com o sistema</span></button>
+      <button type="button" class="btn-contagem" data-c="3"><b>3ª <i class="pal">contagem</i> <em class="fila" id="fila3">0</em></b><span>Desempate</span></button>
+    </div>
+
+    <!-- ===== Bipe ===== -->
+    <section class="bloco"><div class="bloco-corpo">
+      <form class="bipe" id="formBipe" autocomplete="off" novalidate action="javascript:void(0)">
+        <button type="submit" tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;border:0;padding:0"></button>
+        <div>
+          <label class="rot" for="corredor">Corredor <span class="obr">*</span></label>
+          <input type="text" id="corredor" placeholder="03" list="listaCorredores" autocomplete="off" enterkeyhint="next">
+          <datalist id="listaCorredores"></datalist>
+        </div>
+        <div class="c-cod">
+          <label class="rot" for="codprod">Código, EAN ou %descrição%</label>
+          <input type="text" id="codprod" placeholder="Bipe ou pesquise: %parafuso%" autocomplete="off" role="combobox" aria-controls="sugestoes" aria-autocomplete="list" enterkeyhint="go">
+          <div class="sugestoes" id="sugestoes" role="listbox"></div>
+        </div>
+        <div>
+          <label class="rot" for="qtd">Quantidade</label>
+          <input type="number" id="qtd" step="0.001" min="0" placeholder="0" enterkeyhint="go">
+        </div>
+      </form>
+
+      <div class="produto" id="produto">
+        <div class="nome">Pronto para contar</div>
+        <div class="det" id="dica">Informe o corredor, bipe o produto e digite a quantidade. Enter avança.</div>
+      </div>
+
+      <div class="acoes">
+        <button type="button" class="btn-add" onclick="adicionarItem()" title="Atalho: Enter">Adicionar <small style="opacity:.75;font-weight:400">(Enter)</small></button>
+        <button type="button" class="btn-link" onclick="desfazerUltimo()">Desfazer último</button>
+      </div>
+    </div></section>
+
+    <!-- ===== Progresso ===== -->
+    <section class="bloco progresso" id="progresso"></section>
+
+    <!-- ===== Abas ===== -->
+    <section class="bloco">
+      <nav class="abas">
+        <button type="button" class="aba ativa" data-aba="lanc">Lançamentos</button>
+        <button type="button" class="aba" data-aba="comp">Situação dos itens <span class="n oculto" id="badgeFila">0</span></button>
+        <button type="button" class="aba" data-aba="acur">Acuracidade</button>
+        <button type="button" class="aba" data-aba="exp">Fechamento</button>
+      </nav>
+
+      <!-- Lançamentos -->
+      <div class="painel ativo" id="painel-lanc">
+        <div class="barra-filtros">
+          <div class="chips" id="chipsLanc">
+            <button type="button" class="chip ativo" data-f="atual">Contagem atual</button>
+            <button type="button" class="chip" data-f="todas">Todas</button>
+          </div>
+          <input type="text" id="buscaLanc" placeholder="Buscar produto, corredor ou conferente (aceita %)">
+        </div>
+        <div class="tabela">
+          <table>
+            <thead><tr><th></th><th>Corredor</th><th>Produto</th><th class="n">Qtd</th><th>Conferente</th><th title="Enviado ao Supabase">Nuvem</th><th></th></tr></thead>
+            <tbody id="listaItens"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Situação -->
+      <div class="painel" id="painel-comp">
+        <div class="barra-filtros">
+          <div class="chips" id="chipsComp">
+            <button type="button" class="chip ativo" data-f="">Todos</button>
+            <button type="button" class="chip" data-f="fila2">Recontar na 2ª</button>
+            <button type="button" class="chip" data-f="fila3">Recontar na 3ª</button>
+            <button type="button" class="chip" data-f="ok">Fechados</button>
+            <button type="button" class="chip" data-f="ajuste">Vão para ajuste</button>
+            <button type="button" class="chip" data-f="nc">Não contados</button>
+          </div>
+          <input type="text" id="buscaComp" placeholder="Buscar produto ou corredor (aceita %)">
+        </div>
+        <div class="tabela">
+          <table>
+            <thead><tr><th>Corredor</th><th>Produto</th><th class="n">1ª</th><th class="n">2ª</th><th class="n">3ª</th><th class="n">Final</th><th class="n">Sistema</th><th>Situação</th></tr></thead>
+            <tbody id="listaComp"></tbody>
+          </table>
+        </div>
+        <p class="nota" id="compInfo"></p>
+      </div>
+
+      <!-- Acuracidade -->
+      <div class="painel" id="painel-acur">
+        <div class="destaques" id="acurResumo"></div>
+        <p class="nota" style="margin-top:-8px">Acuracidade = itens em que a 1ª contagem bateu com o sistema. Acerto = contagens do conferente iguais à quantidade final.</p>
+
+        <h3 class="sub">Por corredor</h3>
+        <div class="tabela">
+          <table>
+            <thead><tr><th>Corredor</th><th class="n">Itens</th><th>Acuracidade</th><th class="n">vs anterior</th></tr></thead>
+            <tbody id="acurCorredor"></tbody>
+          </table>
+        </div>
+
+        <h3 class="sub">Por conferente</h3>
+        <div class="tabela">
+          <table>
+            <thead><tr><th>Conferente</th><th class="n">Itens</th><th>Acuracidade</th><th>Acerto</th><th class="n">vs anterior</th></tr></thead>
+            <tbody id="acurConferente"></tbody>
+          </table>
+        </div>
+
+        <h3 class="sub">Inventários anteriores</h3>
+        <div class="tabela">
+          <table>
+            <thead><tr><th>Inventário</th><th>Data</th><th class="n">Itens</th><th>Acuracidade</th><th class="n">Variação</th><th></th></tr></thead>
+            <tbody id="acurHistorico"></tbody>
+          </table>
+        </div>
+        <p style="margin-top:12px"><button type="button" class="btn-link" onclick="salvarHistorico(true)">Salvar este inventário no histórico agora</button></p>
+      </div>
+
+      <!-- Fechamento -->
+      <div class="painel" id="painel-exp">
+        <div class="fechar-status" id="statusExp"></div>
+        <div class="exportes">
+          <button type="button" class="exporte" onclick="exportarCSVFinal()"><b>Arquivo para o WinThor</b><span>CSV CODPROD;QT só com os itens fechados</span></button>
+          <button type="button" class="exporte e2" onclick="exportarFilas()"><b>Lista de recontagem</b><span>Excel com os itens da 2ª e da 3ª, por corredor</span></button>
+          <button type="button" class="exporte e3" onclick="exportarRelatorio()"><b>Relatório completo</b><span>Excel com ajuste de saldo, situação, lançamentos e acuracidade</span></button>
+        </div>
+        <div class="perigo">
+          <button type="button" class="btn-perigo" onclick="limparSessao()">Encerrar inventário e limpar este aparelho</button>
+          <p class="nota">Os indicadores de acuracidade ficam guardados no histórico.</p>
+        </div>
+      </div>
+    </section>
+
+    <p class="rodape">Casa Teruya • <b>A gente faz as ideias ganharem vida</b> — e o estoque bater certinho.</p>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- ===== PIN do supervisor ===== -->
+  <div class="modal-fundo" id="modalPin" role="dialog" aria-modal="true" aria-labelledby="pinTitulo">
+    <form class="modal" id="formPin" autocomplete="off">
+      <div class="modal-topo">
+        <b id="pinTitulo">Modo supervisor</b>
+        <span>Digite o PIN para ver saldos e todas as contagens</span>
+      </div>
+      <div class="modal-corpo">
+        <input type="password" id="pinInput" maxlength="12" placeholder="PIN" autocomplete="off" aria-label="PIN do supervisor">
+        <p class="modal-msg" id="pinMsg"></p>
+        <div class="modal-botoes">
+          <button type="button" class="btn-cancelar" onclick="fecharPin()">Cancelar</button>
+          <button type="submit" class="btn-entrar" id="btnEntrar">Entrar</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    /* ================= Configuração Supabase ================= */
+    const SUPABASE_URL = 'https://plavoddmzcjyrwbmmxhl.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_bD_-_V5h7WgwZj9OP8XKFA_qsttimjV';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+    /* ================= Estado ================= */
+    const STORE = 'ct_inventario_v3';
+    const STORE_BASE = 'ct_inventario_base_v2';
+    const STORE_HIST = 'ct_inventario_hist_v1';
+
+    let registrosOriginais = [];
+    const porCodProd = new Map();
+    const porCodAux = new Map();
+    const apagadosRecentemente = new Map();
+    let itens = [];
+    let historico = [];
+    let seq = 1;
+    let contagemAtual = 1;
+    let filtroLanc = 'atual';
+    let filtroComp = '';
+
+    const $ = id => document.getElementById(id);
+    const fileInput = $('arquivoBase');
+    const corInput = $('corredor');
+    const codInput = $('codprod');
+    const qtdInput = $('qtd');
+    const apiUrlInput = $('apiUrl');
+    const localSel = $('localContagem');
+    const supChk = $('supervisor');
+
+    apiUrlInput.value = SUPABASE_URL;
+
+    const DICAS = {
+      1: 'Conte tudo, uma vez cada produto. Bateu com o sistema? Já fecha.',
+      2: 'Reconte só a fila da 2ª. Tem que ser outra pessoa, diferente de quem fez a 1ª.',
+      3: 'Reconte só a fila da 3ª. Essa quantidade vira a final.'
+    };
+
+    /* ================= Utilidades ================= */
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    const r3 = n => Math.round(Number(n) * 1000) / 1000;
+    const iguais = (a, b) => a !== null && b !== null && a !== undefined && b !== undefined && r3(a) === r3(b);
+    const fmt = n => (n === null || n === undefined || n === '') ? '—' : r3(n).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+    const pct = (a, b) => b ? (a / b) * 100 : null;
+    const fmtPct = p => p === null || p === undefined ? '—' : p.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+    const hoje = () => new Date().toISOString().slice(0, 10);
+    const hora = ts => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const ordinal = c => `${c}ª`;
+    const normNome = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const normCorredor = s => String(s || '').trim().toUpperCase();
+    const supervisor = () => supChk.checked;
+    const OC = '<span class="oc">•••</span>';
+
+    function toast(msg, erro) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.className = 'toast show' + (erro ? ' erro' : '');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { t.className = 'toast'; }, 3800);
+    }
+
+    function nota(el, msg, tipo) {
+      el.textContent = msg;
+      el.className = 'nota' + (tipo ? ' ' + tipo : '') + (el.classList.contains('toda') ? ' toda' : '');
+    }
+
+    function caixa(nome, det, tipo) {
+      const box = $('produto');
+      box.className = 'produto' + (tipo ? ' ' + tipo : '');
+      box.innerHTML = `<div class="nome">${nome}</div>${det ? `<div class="det">${det}</div>` : ''}`;
+      if (tipo === 'bloqueado') tremer(box);
+    }
+
+    let audioCtx = null;
+    function bip(ok) {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = ok ? 'sine' : 'square';
+        o.frequency.value = ok ? 1300 : 200;
+        g.gain.value = 0.07;
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + (ok ? 0.08 : 0.4));
+      } catch (e) { /* sem som */ }
+      if (!ok && navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    }
+
+    function tremer(el) { el.classList.remove('treme'); void el.offsetWidth; el.classList.add('treme'); }
+
+    /* ================= Persistência local ================= */
+    function salvarLocal() {
+      try {
+        localStorage.setItem(STORE, JSON.stringify({
+          itens, seq, contagemAtual,
+          sessao: {
+            numInvent: $('numInvent').value, local: localSel.value, usuario: $('usuario').value,
+            corredor: corInput.value,
+            incluirExcl: $('incluirExcluidos').checked
+          }
+        }));
+      } catch (e) { /* armazenamento indisponível */ }
+    }
+
+    function carregarLocal() {
+      try {
+        const raw = localStorage.getItem(STORE);
+        if (raw) {
+          const d = JSON.parse(raw);
+          itens = Array.isArray(d.itens) ? d.itens : [];
+          seq = d.seq || (itens.reduce((m, i) => Math.max(m, i.id), 0) + 1);
+          contagemAtual = d.contagemAtual || 1;
+          const s = d.sessao || {};
+          $('numInvent').value = s.numInvent || '';
+          if (s.local) localSel.value = s.local;
+          $('usuario').value = s.usuario || '';
+          corInput.value = s.corredor || '';
+          supChk.checked = false;
+          $('incluirExcluidos').checked = !!s.incluirExcl;
+        }
+        const h = localStorage.getItem(STORE_HIST);
+        if (h) historico = JSON.parse(h) || [];
+        const base = localStorage.getItem(STORE_BASE);
+        if (base) { registrosOriginais = JSON.parse(base); indexarBase(true); }
+      } catch (e) { /* armazenamento indisponível */ }
+    }
+
+    /* ================= Supabase API ================= */
+    async function testarConexaoAPI() {
+      nota($('statusApi'), 'Testando conexão com Supabase...');
+      try {
+        const { error } = await sb.from('inventario_contagens').select('id').limit(1);
+        if (error) throw error;
+        nota($('statusApi'), 'Conectado ao Supabase! Tabelas prontas.', 'ok');
+      } catch (err) {
+        nota($('statusApi'), `Não conectou: ${err.message}`, 'err');
+      }
+    }
+
+    async function enviarBaseParaAPI() {
+      if (!Array.isArray(registrosOriginais) || !registrosOriginais.length) return;
+      const incluirExcl = $('incluirExcluidos').checked;
+      const mapa = new Map();
+
+      registrosOriginais.forEach(rawRow => {
+        const row = normalizarChaves(rawRow);
+        const codprod = String(row.CODPROD ?? '').trim();
+        if (!codprod) return;
+        mapa.set(codprod, {
+          codprod,
+          codauxiliar: String(row.CODAUXILIAR ?? '').trim(),
+          descricao: String(row.DESCRICAO ?? '').trim(),
+          qt_loja: Number(String(row.QT_LOJA ?? 0).replace(',', '.')) || 0,
+          qt_logistica: Number(String(row.QT_LOGISTICA ?? 0).replace(',', '.')) || 0,
+          dtexclusao: row.DTEXCLUSAO !== null && row.DTEXCLUSAO !== undefined && String(row.DTEXCLUSAO).trim() !== ''
+            ? String(row.DTEXCLUSAO).trim()
+            : null,
+          incluir_excluidos: incluirExcl,
+          atualizado_em: new Date().toISOString()
+        });
+      });
+
+      const linhas = Array.from(mapa.values());
+      if (!linhas.length) return;
+
+      try {
+        nota($('statusApi'), `Enviando ${linhas.length.toLocaleString('pt-BR')} produtos para o Supabase...`);
+        await sb.from('inventario_base').delete().neq('codprod', '__inexistente__');
+
+        const LOTE = 500;
+        for (let i = 0; i < linhas.length; i += LOTE) {
+          const chunk = linhas.slice(i, i + LOTE);
+          const { error } = await sb.from('inventario_base').upsert(chunk, { onConflict: 'codprod' });
+          if (error) throw error;
+        }
+        nota($('statusApi'), `✓ Base sincronizada com Supabase (${linhas.length.toLocaleString('pt-BR')} produtos).`, 'ok');
+      } catch (err) {
+        nota($('statusApi'), `Aviso ao salvar base na nuvem: ${err.message}`, 'err');
+      }
+    }
+
+    async function buscarBaseDaAPI() {
+      try {
+        const todos = [];
+        const PAGINA = 1000;
+        let inicio = 0;
+        let incluirExclRemoto = null;
+
+        while (true) {
+          const { data, error } = await sb
+            .from('inventario_base')
+            .select('codprod, codauxiliar, descricao, qt_loja, qt_logistica, dtexclusao, incluir_excluidos')
+            .range(inicio, inicio + PAGINA - 1);
+
+          if (error || !data || !data.length) break;
+
+          for (const r of data) {
+            if (incluirExclRemoto === null && typeof r.incluir_excluidos === 'boolean') {
+              incluirExclRemoto = r.incluir_excluidos;
+            }
+            todos.push({
+              CODPROD: r.codprod,
+              CODAUXILIAR: r.codauxiliar,
+              DESCRICAO: r.descricao,
+              QT_LOJA: r.qt_loja,
+              QT_LOGISTICA: r.qt_logistica,
+              DTEXCLUSAO: r.dtexclusao || ''
+            });
+          }
+
+          if (data.length < PAGINA) break;
+          inicio += PAGINA;
+        }
+
+        if (todos.length) {
+          registrosOriginais = todos;
+          if (typeof incluirExclRemoto === 'boolean') {
+            $('incluirExcluidos').checked = incluirExclRemoto;
+          }
+          try { localStorage.setItem(STORE_BASE, JSON.stringify(registrosOriginais)); } catch (_) {}
+          indexarBase(false);
+        }
+      } catch (_) {}
+    }
+
+    /* ================= Planilha base ================= */
+    function normalizarChaves(row) {
+      const out = {};
+      Object.keys(row).forEach(k => { out[String(k).trim().toUpperCase()] = row[k]; });
+      return out;
+    }
+
+    function indexarBase(doCache) {
+      porCodProd.clear(); porCodAux.clear();
+      const incluirExcl = $('incluirExcluidos').checked;
+      registrosOriginais.forEach(rawRow => {
+        const row = normalizarChaves(rawRow);
+        const codProd = String(row.CODPROD ?? '').trim();
+        const codAux = String(row.CODAUXILIAR ?? '').trim();
+        const dtExc = row.DTEXCLUSAO;
+        if (!codProd) return;
+        if (!incluirExcl && dtExc !== null && dtExc !== undefined && String(dtExc).trim() !== '') return;
+        const item = {
+          codprod: codProd, codauxiliar: codAux, descricao: String(row.DESCRICAO ?? '').trim(),
+          qtLoja: Number(String(row.QT_LOJA ?? 0).replace(',', '.')) || 0,
+          qtLogistica: Number(String(row.QT_LOGISTICA ?? 0).replace(',', '.')) || 0
+        };
+        porCodProd.set(codProd, item);
+        if (codAux && codAux !== '0') {
+          if (!porCodAux.has(codAux)) porCodAux.set(codAux, []);
+          porCodAux.get(codAux).push(item);
+        }
+      });
+      nota($('statusBase'), porCodProd.size
+        ? `✓ ${porCodProd.size.toLocaleString('pt-BR')} produtos ${doCache ? 'recuperados deste aparelho' : 'carregados'}.`
+        : 'Nenhum produto válido na planilha.', porCodProd.size ? 'ok' : 'err');
+      renderTudo();
+    }
+
+    fileInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (typeof XLSX === 'undefined') { nota($('statusBase'), 'A biblioteca de planilhas não carregou (sem internet?).', 'err'); return; }
+      nota($('statusBase'), `Lendo "${file.name}"...`);
+      const reader = new FileReader();
+      reader.onerror = () => nota($('statusBase'), 'Erro ao ler o arquivo.', 'err');
+      reader.onload = async evt => {
+        try {
+          const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+          registrosOriginais = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+          if (!registrosOriginais.length) { nota($('statusBase'), 'A planilha veio vazia.', 'err'); return; }
+          try { localStorage.setItem(STORE_BASE, JSON.stringify(registrosOriginais)); } catch (e2) {}
+          indexarBase(false);
+          await enviarBaseParaAPI();
+        } catch (err) {
+          nota($('statusBase'), `Falha ao processar: ${err.message}`, 'err');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    $('incluirExcluidos').addEventListener('change', () => {
+      if (registrosOriginais.length) {
+        indexarBase(false);
+        enviarBaseParaAPI();
+      }
+      salvarLocal();
+    });
+
+    /* ================= Contagem 1/2/3 ================= */
+    function selecionarContagem(c) {
+      contagemAtual = c;
+      document.querySelectorAll('.btn-contagem').forEach(b => b.classList.toggle('ativa', Number(b.dataset.c) === c));
+      codInput.value = '';
+      qtdInput.value = '';
+      salvarLocal();
+      renderTudo();
+      limparCaixa();
+      focarProximo();
+    }
+    document.querySelectorAll('.btn-contagem').forEach(b => b.addEventListener('click', () => selecionarContagem(Number(b.dataset.c))));
+
+    /* ================= Regras ================= */
+    function consolidar() {
+      const m = new Map();
+      for (const it of itens) {
+        const k = it.local + '|' + it.codprod;
+        if (!m.has(k)) m.set(k, { local: it.local, codprod: it.codprod, codauxiliar: it.codauxiliar, descricao: it.descricao, sis: null, c: [null, null, null], lanc: [null, null, null] });
+        const r = m.get(k);
+        const i = it.contagem - 1;
+        r.c[i] = r3((r.c[i] ?? 0) + it.qt);
+        if (!r.lanc[i]) r.lanc[i] = it;
+      }
+      for (const r of m.values()) {
+        const p = porCodProd.get(r.codprod);
+        if (p) {
+          r.sis = r.local === 'LOJA' ? p.qtLoja : p.qtLogistica;
+          if (!r.descricao || r.descricao.startsWith('Não encontrado')) r.descricao = p.descricao;
+        } else {
+          const ref = r.lanc.find(l => l && l.qtSistemaRef !== null && l.qtSistemaRef !== undefined);
+          r.sis = ref ? ref.qtSistemaRef : null;
+        }
+        const l1 = r.lanc[0] || r.lanc.find(Boolean);
+        r.corredor = l1 ? l1.corredor : '';
+        r.conf1 = r.lanc[0] ? r.lanc[0].usuario : null;
+        Object.assign(r, avaliar(r));
+      }
+      return m;
+    }
+
+    function avaliar(r) {
+      const [a, b, c] = r.c;
+      const s = r.sis;
+      if (c !== null) return { status: 'ok3', grupo: 'ok', final: c, txt: 'OK na 3ª' };
+      if (a === null) return { status: 'pend', grupo: 'pend', final: null, txt: 'Sem 1ª' };
+      if (iguais(a, s)) return { status: 'ok1', grupo: 'ok', final: a, txt: 'OK na 1ª' };
+      if (b === null) return { status: 'fila2', grupo: 'fila2', final: null, txt: 'Recontar na 2ª' };
+      if (iguais(b, a) || iguais(b, s)) return { status: 'ok2', grupo: 'ok', final: b, txt: 'OK na 2ª' };
+      return { status: 'fila3', grupo: 'fila3', final: null, txt: 'Recontar na 3ª' };
+    }
+
+    /* ================= Lançamento ================= */
+    function resolverProduto(raw) {
+      const code = raw.trim();
+      if (!code) return { prod: null, aviso: '' };
+      if (porCodProd.has(code)) return { prod: porCodProd.get(code), aviso: '' };
+      if (porCodAux.has(code)) {
+        const ms = porCodAux.get(code);
+        return { prod: ms[0], aviso: ms.length > 1 ? `Esse EAN está em ${ms.length} produtos (${ms.map(m => m.codprod).join(', ')}). Usando o ${ms[0].codprod}; se for outro, digite o CODPROD.` : '' };
+      }
+      return { prod: null, aviso: '' };
+    }
+
+    function validar(codprod, local, encontrado) {
+      const usuario = normNome($('usuario').value);
+      const ja = itens.find(i => i.local === local && i.codprod === codprod && i.contagem === contagemAtual);
+      if (ja) return { erro: `Já contado na ${ordinal(contagemAtual)} por ${ja.usuario || '—'} (corredor ${ja.corredor || '—'}, ${hora(ja.ts)}). Para corrigir, apague o lançamento e conte de novo.` };
+
+      const r = consolidar().get(local + '|' + codprod);
+      if (contagemAtual === 2) {
+        if (!r || r.c[0] === null) return { erro: 'Esse item ainda não tem 1ª contagem.' };
+        if (r.status === 'ok1') return { erro: 'Bateu com o sistema na 1ª. Não precisa recontar.' };
+        if (r.status !== 'fila2') return { erro: `Esse item não está na fila da 2ª (${r.txt}).` };
+        if (r.lanc[0] && usuario && normNome(r.lanc[0].usuario) === usuario) return { erro: `Você fez a 1ª contagem desse item. A 2ª tem que ser outra pessoa.` };
+      }
+      if (contagemAtual === 3 && (!r || r.status !== 'fila3')) {
+        return { erro: r ? `Esse item não está na fila da 3ª (${r.txt}).` : 'Esse item não passou pela 1ª e 2ª.' };
+      }
+      return { erro: '', aviso: (!encontrado && porCodProd.size) ? 'Não está na planilha base. Vai ser lançado com o código digitado.' : '' };
+    }
+
+    function limparCaixa() {
+      caixa('Pronto para contar', esc(DICAS[contagemAtual]));
+    }
+
+    function atualizarPreview() {
+      const code = codInput.value.trim();
+      if (!code) { limparCaixa(); return { erro: '' }; }
+      const { prod, aviso } = resolverProduto(code);
+      const v = validar(prod ? prod.codprod : code, localSel.value, !!prod);
+      const nome = prod ? esc(prod.descricao) : `Código ${esc(code)}`;
+      let det = prod ? `CODPROD ${esc(prod.codprod)} · EAN ${esc(prod.codauxiliar || '—')}` : (porCodProd.size ? '' : 'Sem planilha base carregada');
+      if (prod && supervisor()) det += ` · Sistema: <b>${fmt(localSel.value === 'LOJA' ? prod.qtLoja : prod.qtLogistica)}</b>`;
+      if (v.erro) caixa(nome, '⛔ ' + esc(v.erro), 'bloqueado');
+      else if (aviso || v.aviso) caixa(nome, [det, esc(aviso || v.aviso)].filter(Boolean).join('<br>⚠ '), 'atencao');
+      else caixa(nome, det);
+      return v;
+    }
+
+    function focarProximo() {
+      if (!$('usuario').value.trim()) return;
+      (corInput.value.trim() ? codInput : corInput).focus();
+    }
+
+    function exigirCabecalho() {
+      if (!$('usuario').value.trim()) {
+        $('config').open = true;
+        $('usuario').classList.add('faltando');
+        $('usuario').focus();
+        bip(false);
+        caixa('Quem está contando?', 'Informe o nome do conferente na Configuração.', 'bloqueado');
+        return false;
+      }
+      if (!corInput.value.trim()) {
+        corInput.classList.add('faltando');
+        corInput.focus();
+        bip(false);
+        caixa('Em qual corredor você está?', 'Informe o corredor antes de bipar.', 'bloqueado');
+        return false;
+      }
+      return true;
+    }
+
+    /* ================= Pesquisa por descrição com % ================= */
+    const SUG_MAX = 60;
+    let sugLista = [];
+    let sugIdx = 0;
+    const semAcento = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    function padraoLike(txt) {
+      if (!String(txt).includes('%')) return null;
+      const partes = semAcento(String(txt).trim()).split('%').map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      return new RegExp('^' + partes.join('.*') + '$', 's');
+    }
+
+    function casaTexto(valor, busca) {
+      const re = padraoLike(busca);
+      return re ? re.test(semAcento(valor)) : semAcento(valor).includes(semAcento(busca));
+    }
+
+    function pesquisarDescricao(txt) {
+      const re = padraoLike(txt);
+      const res = [];
+      let total = 0;
+      for (const p of porCodProd.values()) {
+        if (re.test(semAcento(p.descricao))) { total++; if (res.length < SUG_MAX) res.push(p); }
+      }
+      res.sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR'));
+      return { res, total };
+    }
+
+    function fecharSugestoes() {
+      $('sugestoes').classList.remove('aberta');
+      $('sugestoes').innerHTML = '';
+      sugLista = [];
+    }
+
+    function renderSugestoes() {
+      const txt = codInput.value.trim();
+      if (!txt.includes('%')) { fecharSugestoes(); return false; }
+      const box = $('sugestoes');
+      caixa('Pesquisando por descrição', 'Use % como coringa: <b>%are%</b> contém · <b>are%</b> começa com · <b>%are</b> termina com. Escolha na lista.');
+      if (!porCodProd.size) {
+        sugLista = [];
+        box.innerHTML = '<div class="sug-info">Carregue a planilha base para pesquisar por descrição.</div>';
+      } else if (txt.replace(/%/g, '').trim().length < 2) {
+        sugLista = [];
+        box.innerHTML = '<div class="sug-info">Digite pelo menos 2 letras junto com o %.</div>';
+      } else {
+        const { res, total } = pesquisarDescricao(txt);
+        sugLista = res;
+        sugIdx = 0;
+        const local = localSel.value;
+        box.innerHTML = !total
+          ? `<div class="sug-info">Nenhum produto com "${esc(txt)}". Tente outro trecho.</div>`
+          : `<div class="sug-info">${total} produto(s)${total > SUG_MAX ? ` — mostrando ${SUG_MAX}, digite mais letras para filtrar` : ''} · ↑ ↓ e Enter para escolher</div>` +
+            res.map((p, i) => {
+              const ja = itens.find(it => it.local === local && it.codprod === p.codprod && it.contagem === contagemAtual);
+              return `<div class="sug${i === 0 ? ' ativa' : ''}" role="option" data-i="${i}">
+                <b>${esc(p.descricao)}</b>
+                <small>CODPROD ${esc(p.codprod)} · EAN ${esc(p.codauxiliar || '—')}${ja ? ` · <span class="ja">já contado na ${ordinal(contagemAtual)}</span>` : ''}</small>
+              </div>`;
+            }).join('');
+      }
+      box.classList.add('aberta');
+      return true;
+    }
+
+    function moverSugestao(d) {
+      if (!sugLista.length) return;
+      sugIdx = (sugIdx + d + sugLista.length) % sugLista.length;
+      $('sugestoes').querySelectorAll('.sug').forEach((el, i) => el.classList.toggle('ativa', i === sugIdx));
+      const at = $('sugestoes').querySelector('.sug.ativa');
+      if (at) at.scrollIntoView({ block: 'nearest' });
+    }
+
+    function escolherSugestao(i) {
+      const p = sugLista[i];
+      if (!p) return;
+      codInput.value = p.codprod;
+      fecharSugestoes();
+      const v = atualizarPreview();
+      if (v.erro) { bip(false); codInput.focus(); codInput.select(); return; }
+      if (!exigirCabecalho()) return;
+      qtdInput.focus();
+      qtdInput.select();
+    }
+
+    $('sugestoes').addEventListener('mousedown', e => {
+      const el = e.target.closest('.sug');
+      if (!el) return;
+      e.preventDefault();
+      escolherSugestao(Number(el.dataset.i));
+    });
+    codInput.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== codInput) fecharSugestoes(); }, 150));
+    codInput.addEventListener('focus', () => { if (codInput.value.includes('%')) renderSugestoes(); });
+
+    codInput.addEventListener('input', () => { if (!renderSugestoes()) atualizarPreview(); });
+    corInput.addEventListener('input', () => corInput.classList.remove('faltando'));
+    corInput.addEventListener('change', () => { corInput.value = normCorredor(corInput.value); salvarLocal(); renderBanner(); });
+
+    const ehEnter = e => e.key === 'Enter' || e.key === 'NumpadEnter' || e.keyCode === 13 || e.which === 13;
+
+    function enterCorredor() {
+      if (!corInput.value.trim()) return;
+      corInput.value = normCorredor(corInput.value);
+      salvarLocal(); renderBanner(); limparCaixa();
+      codInput.focus();
+    }
+
+    function enterCodigo() {
+      if ($('sugestoes').classList.contains('aberta')) {
+        if (sugLista.length) escolherSugestao(sugIdx); else bip(false);
+        return;
+      }
+      if (!codInput.value.trim()) return;
+      if (!exigirCabecalho()) return;
+      const v = atualizarPreview();
+      if (v.erro) { bip(false); codInput.select(); return; }
+      if (String(qtdInput.value).trim() !== '') { adicionarItem(); return; }
+      qtdInput.focus(); qtdInput.select();
+    }
+
+    corInput.addEventListener('keydown', e => {
+      if (ehEnter(e)) { e.preventDefault(); enterCorredor(); }
+    });
+    codInput.addEventListener('keydown', e => {
+      if ($('sugestoes').classList.contains('aberta')) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); moverSugestao(1); return; }
+        if (e.key === 'ArrowUp') { e.preventDefault(); moverSugestao(-1); return; }
+        if (e.key === 'Escape') { e.preventDefault(); fecharSugestoes(); return; }
+      }
+      if (ehEnter(e)) { e.preventDefault(); enterCodigo(); }
+    });
+    qtdInput.addEventListener('keydown', e => {
+      if (ehEnter(e)) { e.preventDefault(); adicionarItem(); }
+    });
+    $('formBipe').addEventListener('submit', e => {
+      e.preventDefault();
+      const a = document.activeElement;
+      if (a === corInput) enterCorredor();
+      else if (a === codInput) enterCodigo();
+      else adicionarItem();
+    });
+
+    localSel.addEventListener('change', () => { salvarLocal(); renderTudo(); atualizarPreview(); sincronizarComSQL(); });
+
+    /* ================= PIN do supervisor ================= */
+    const PIN_SAL = 'casateruya-inv:';
+    const PIN_HASH = '37f4d0fd596810b7825a26340c797d4d4e0d17ceee17db094c8389b1588df899';
+    const PIN_MAX_TENTATIVAS = 5;
+    const PIN_BLOQUEIO_SEG = 60;
+    let pinErros = 0;
+    let pinBloqueadoAte = 0;
+
+    function sha256(texto) {
+      const utf8 = unescape(encodeURIComponent(texto));
+      const rr = (v, a) => (v >>> a) | (v << (32 - a));
+      const mw = 2 ** 32, H = [], K = [], ehComp = {};
+      for (let c = 2, n = 0; n < 64; c++) {
+        if (ehComp[c]) continue;
+        for (let i = 0; i < 313; i += c) ehComp[i] = c;
+        H[n] = (c ** .5 * mw) | 0;
+        K[n++] = (c ** (1 / 3) * mw) | 0;
+      }
+      let hash = H.slice(0, 8);
+      const bits = utf8.length * 8;
+      let s = utf8 + '\x80';
+      while (s.length % 64 - 56) s += '\x00';
+      const w = [];
+      for (let i = 0; i < s.length; i++) w[i >> 2] |= s.charCodeAt(i) << ((3 - i) % 4) * 8;
+      w[w.length] = (bits / mw) | 0;
+      w[w.length] = bits;
+      for (let j = 0; j < w.length;) {
+        const m = w.slice(j, j += 16), ant = hash;
+        hash = hash.slice(0, 8);
+        for (let i = 0; i < 64; i++) {
+          const w15 = m[i - 15], w2 = m[i - 2], a = hash[0], e = hash[4];
+          const t1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & hash[5]) ^ (~e & hash[6])) + K[i] +
+            (m[i] = i < 16 ? m[i] : (m[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + m[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+          const t2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+          hash = [(t1 + t2) | 0].concat(hash);
+          hash[4] = (hash[4] + t1) | 0;
+        }
+        for (let i = 0; i < 8; i++) hash[i] = (hash[i] + ant[i]) | 0;
+      }
+      let out = '';
+      for (let i = 0; i < 8; i++) for (let j = 3; j + 1; j--) { const b = (hash[i] >> (j * 8)) & 255; out += (b < 16 ? '0' : '') + b.toString(16); }
+      return out;
+    }
+
+    function atualizarCadeado() { $('cadeado').textContent = supChk.checked ? '🔓' : '🔒'; }
+
+    function abrirPin() {
+      $('pinInput').value = '';
+      $('pinMsg').textContent = '';
+      $('modalPin').classList.add('aberto');
+      atualizarBloqueioPin();
+      setTimeout(() => $('pinInput').focus(), 50);
+    }
+
+    function fecharPin() {
+      $('modalPin').classList.remove('aberto');
+      focarProximo();
+    }
+
+    function atualizarBloqueioPin() {
+      const resta = Math.ceil((pinBloqueadoAte - Date.now()) / 1000);
+      const bloqueado = resta > 0;
+      $('btnEntrar').disabled = bloqueado;
+      $('pinInput').disabled = bloqueado;
+      if (bloqueado) {
+        $('pinMsg').textContent = `Muitas tentativas erradas. Aguarde ${resta}s.`;
+        clearTimeout(atualizarBloqueioPin._t);
+        atualizarBloqueioPin._t = setTimeout(atualizarBloqueioPin, 1000);
+      } else if ($('pinInput').disabled === false && $('pinMsg').textContent.startsWith('Muitas')) {
+        $('pinMsg').textContent = '';
+        $('pinInput').focus();
+      }
+    }
+
+    function ativarSupervisor(ligar) {
+      supChk.checked = ligar;
+      atualizarCadeado();
+      renderTudo();
+      atualizarPreview();
+    }
+
+    supChk.addEventListener('change', () => {
+      if (supChk.checked) {
+        supChk.checked = false;
+        abrirPin();
+      } else {
+        ativarSupervisor(false);
+        toast('Modo supervisor desligado.');
+      }
+    });
+
+    $('formPin').addEventListener('submit', e => {
+      e.preventDefault();
+      if (Date.now() < pinBloqueadoAte) return;
+      const pin = $('pinInput').value.trim().toUpperCase();
+      if (!pin) return;
+      if (sha256(PIN_SAL + pin) === PIN_HASH) {
+        pinErros = 0;
+        $('modalPin').classList.remove('aberto');
+        ativarSupervisor(true);
+        toast('🔓 Modo supervisor ligado.');
+        return;
+      }
+      pinErros++;
+      bip(false);
+      tremer($('formPin'));
+      $('pinInput').value = '';
+      if (pinErros >= PIN_MAX_TENTATIVAS) {
+        pinErros = 0;
+        pinBloqueadoAte = Date.now() + PIN_BLOQUEIO_SEG * 1000;
+        atualizarBloqueioPin();
+      } else {
+        $('pinMsg').textContent = `PIN incorreto. ${PIN_MAX_TENTATIVAS - pinErros} tentativa(s) restante(s).`;
+        $('pinInput').focus();
+      }
+    });
+
+    $('modalPin').addEventListener('click', e => { if (e.target.id === 'modalPin') fecharPin(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('modalPin').classList.contains('aberto')) fecharPin(); });
+    $('usuario').addEventListener('input', () => $('usuario').classList.remove('faltando'));
+    ['numInvent', 'usuario'].forEach(id => $(id).addEventListener('change', () => { salvarLocal(); renderBanner(); renderConfig(); sincronizarComSQL(); }));
+
+    function chaveItem(it) {
+      return `${it.local}|${String(it.codprod)}|${Number(it.contagem)}|${r3(it.qt)}|${normNome(it.usuario)}`;
+    }
+
+    function adicionarItem() {
+      if (!exigirCabecalho()) return;
+      const rawCod = codInput.value.trim();
+      const q = parseFloat(String(qtdInput.value).replace(',', '.'));
+      const local = localSel.value;
+      const corredor = normCorredor(corInput.value);
+
+      if (!rawCod) { bip(false); codInput.focus(); return; }
+      if (rawCod.includes('%')) {
+        bip(false);
+        renderSugestoes();
+        caixa('Escolha o produto na lista', 'O % serve para pesquisar. Selecione um produto antes de adicionar.', 'bloqueado');
+        codInput.focus();
+        return;
+      }
+      if (isNaN(q) || q < 0) { bip(false); caixa('Quantidade inválida', 'Digite uma quantidade igual ou maior que zero.', 'bloqueado'); qtdInput.focus(); return; }
+
+      const { prod } = resolverProduto(rawCod);
+      const codprod = prod ? prod.codprod : rawCod;
+      const v = validar(codprod, local, !!prod);
+      if (v.erro) { atualizarPreview(); bip(false); codInput.focus(); codInput.select(); return; }
+      if (q > 99999 && !confirm(`Quantidade ${q} parece alta. Confirma?`)) return;
+
+      const novoItem = {
+        id: seq++,
+        dbId: null,
+        contagem: contagemAtual,
+        local,
+        corredor,
+        codprod,
+        codauxiliar: prod ? prod.codauxiliar : '',
+        descricao: prod ? prod.descricao : 'Não encontrado na planilha',
+        qt: q,
+        qtSistemaRef: prod ? (local === 'LOJA' ? prod.qtLoja : prod.qtLogistica) : null,
+        usuario: $('usuario').value.trim(),
+        numInventario: $('numInvent').value.trim() || null,
+        ts: new Date().toISOString(),
+        enviado: false
+      };
+
+      apagadosRecentemente.delete(chaveItem(novoItem));
+      itens.push(novoItem);
+
+      salvarLocal();
+      renderTudo();
+      bip(true);
+
+      salvarNoSQLSilencioso();
+
+      codInput.value = ''; qtdInput.value = '';
+      caixa(`✓ ${fmt(q)} × ${esc(prod ? prod.descricao : rawCod)}`, `Lançado no corredor ${esc(corredor)}.`, 'sucesso');
+      codInput.focus();
+    }
+
+    /* Apaga no 1.º clique sem bloquear por confirmação ou espera de rede */
+    async function removerItem(id, btnEl) {
+      const idx = itens.findIndex(i => Number(i.id) === Number(id));
+      if (idx === -1) return;
+
+      if (btnEl) btnEl.disabled = true;
+
+      const [removido] = itens.splice(idx, 1);
+      apagadosRecentemente.set(chaveItem(removido), Date.now() + 20000);
+
+      salvarLocal();
+      renderTudo();
+      atualizarPreview();
+      toast('Lançamento removido.');
+
+      try {
+        if (removido.dbId) {
+          const { error } = await sb.from('inventario_contagens').delete().eq('id', removido.dbId);
+          if (error) throw error;
+        } else {
+          const numInvent = $('numInvent').value.trim() || (removido.numInventario ? String(removido.numInventario).trim() : '');
+          let q = sb.from('inventario_contagens')
+            .delete()
+            .eq('local', removido.local)
+            .eq('codprod', String(removido.codprod))
+            .eq('contagem', Number(removido.contagem))
+            .eq('qt', Number(removido.qt));
+
+          q = numInvent ? q.eq('num_inventario', numInvent) : q.is('num_inventario', null);
+          if (removido.usuario) q = q.eq('usuario', removido.usuario);
+
+          const { error } = await q;
+          if (error) throw error;
+        }
+      } catch (err) {
+        toast(`Removido na tela, mas falhou no Supabase: ${err.message}`, true);
+      }
+    }
+
+    function desfazerUltimo() {
+      const ult = [...itens].reverse().find(i => i.local === localSel.value && i.contagem === contagemAtual) || itens[itens.length - 1];
+      if (!ult) {
+        toast(`Nada lançado na ${ordinal(contagemAtual)} contagem ainda.`);
+        return;
+      }
+      removerItem(ult.id);
+      codInput.focus();
+    }
+
+    /* ================= Renderização ================= */
+    function renderConfig() {
+      const n = $('numInvent').value, u = $('usuario').value.trim();
+      const partes = [n ? `Nº ${n}` : null, localSel.value, u || null, porCodProd.size ? `${porCodProd.size.toLocaleString('pt-BR')} produtos` : null].filter(Boolean);
+      $('resumoConfig').textContent = partes.join(' · ');
+      const falta = [!u && 'conferente', !porCodProd.size && 'planilha'].filter(Boolean);
+      $('chipConfig').innerHTML = falta.length ? `<span class="chip-alerta">Falta ${falta.join(' e ')}</span>` : '<span class="chip-ok">✓ Pronto</span>';
+    }
+
+    function renderBanner(cons) {
+      cons = cons || consolidar();
+      const n = $('numInvent').value;
+      const cor = normCorredor(corInput.value);
+      $('bannerSub').textContent = n ? `Inventário nº ${n}` : 'Inventário';
+      $('bannerInv').textContent = localSel.value + (cor ? ` · Corredor ${cor}` : '');
+      $('bannerContagem').textContent = `${ordinal(contagemAtual)} contagem`;
+      $('bannerConf').textContent = $('usuario').value.trim() || 'Sem conferente';
+      const pend = itens.filter(i => !i.enviado).length;
+      const st = $('statusSync');
+      st.textContent = pend ? `Sincronizando (${pend} pendente)` : 'Sincronizado';
+      st.classList.toggle('pend', pend > 0);
+    }
+
+    function renderProgresso(cons) {
+      const linhas = [...cons.values()].filter(r => r.local === localSel.value);
+      const g = x => linhas.filter(r => r.grupo === x).length;
+      const ok1 = linhas.filter(r => r.status === 'ok1').length;
+      const com1 = linhas.filter(r => r.c[0] !== null && r.sis !== null).length;
+      const f2 = g('fila2'), f3 = g('fila3');
+      $('progresso').innerHTML = `
+        <div><b>${linhas.length}</b><span>contados</span></div>
+        <div class="v-ok"><b>${g('ok')}</b><span>fechados</span></div>
+        <div class="v-f2"><b>${f2}</b><span>recontar na 2ª</span></div>
+        <div class="v-f3"><b>${f3}</b><span>recontar na 3ª</span></div>
+        <div><b>${fmtPct(pct(ok1, com1))}</b><span>acuracidade</span></div>`;
+      $('fila2').textContent = f2;
+      $('fila3').textContent = f3;
+      $('badgeFila').textContent = f2 + f3;
+      $('badgeFila').classList.toggle('oculto', !(f2 + f3));
+    }
+
+    function renderLancamentos() {
+      const b = $('buscaLanc').value.trim().toLowerCase();
+      const lista = itens.filter(i =>
+        i.local === localSel.value &&
+        (filtroLanc === 'todas' || i.contagem === contagemAtual) &&
+        (!b || [i.codprod, i.codauxiliar, i.descricao, i.corredor, i.usuario].some(v => casaTexto(v, b)))
+      ).reverse();
+      const tb = $('listaItens');
+      if (!lista.length) { tb.innerHTML = `<tr><td colspan="7" class="vazio">Nada lançado ainda. Bipe o primeiro produto!</td></tr>`; return; }
+      tb.innerHTML = lista.slice(0, 800).map(i => `
+        <tr>
+          <td><span class="tag t${i.contagem}">${i.contagem}ª</span></td>
+          <td><span class="cor">${esc(i.corredor || '—')}</span></td>
+          <td><div class="p-nome">${esc(i.descricao)}</div><div class="p-cod">${esc(i.codprod)}${i.codauxiliar ? ' · ' + esc(i.codauxiliar) : ''}</div></td>
+          <td class="n qt">${fmt(i.qt)}</td>
+          <td>${esc(i.usuario || '—')}<div class="p-cod">${hora(i.ts)}</div></td>
+          <td>${i.enviado ? '<span class="env" title="Enviado">✓</span>' : '<span class="nenv" title="Pendente">●</span>'}</td>
+          <td><button type="button" class="btn-x" title="Apagar" onclick="event.stopPropagation(); removerItem(${i.id}, this)">✕</button></td>
+        </tr>`).join('');
+    }
+
+    function naoContados(cons, local) {
+      const out = [];
+      for (const p of porCodProd.values()) {
+        const sis = local === 'LOJA' ? p.qtLoja : p.qtLogistica;
+        if (sis > 0 && !cons.has(local + '|' + p.codprod)) {
+          out.push({ local, corredor: '', codprod: p.codprod, codauxiliar: p.codauxiliar, descricao: p.descricao, sis, c: [null, null, null], lanc: [null, null, null], final: null, status: 'nc', grupo: 'nc', txt: 'Não contado' });
+        }
+      }
+      return out;
+    }
+
+    function renderComparativo(cons) {
+      const local = localSel.value;
+      const b = $('buscaComp').value.trim().toLowerCase();
+      const sup = supervisor();
+      let linhas = filtroComp === 'nc' ? naoContados(cons, local) : [...cons.values()].filter(r => r.local === local);
+      linhas = linhas.filter(r =>
+        (!filtroComp || filtroComp === 'nc' || (filtroComp === 'ajuste' ? vaiParaAjuste(r) : r.grupo === filtroComp)) &&
+        (!b || [r.codprod, r.descricao, r.corredor].some(v => casaTexto(v, b)))
+      );
+      const ordem = { fila3: 0, fila2: 1, pend: 2, nc: 3, ok3: 4, ok2: 5, ok1: 6 };
+      linhas.sort((x, y) => (ordem[x.status] - ordem[y.status]) ||
+        String(x.corredor).localeCompare(String(y.corredor), 'pt-BR', { numeric: true }) ||
+        x.codprod.localeCompare(y.codprod, 'pt-BR', { numeric: true }));
+
+      const tb = $('listaComp');
+      if (!linhas.length) {
+        tb.innerHTML = `<tr><td colspan="8" class="vazio">${filtroComp === 'nc' && !porCodProd.size ? 'Carregue a planilha base para ver os não contados.' : 'Nenhum item aqui.'}</td></tr>`;
+        $('compInfo').textContent = '';
+        return;
+      }
+      const cls = { ok1: 's-ok', ok2: 's-ok', ok3: 's-ok', fila2: 's-f2', fila3: 's-f3', pend: 's-nc', nc: 's-nc' };
+      const ver = i => sup || i === contagemAtual - 1;
+      tb.innerHTML = linhas.slice(0, 800).map(r => {
+        const cel = i => r.c[i] === null ? '—' : (ver(i) ? fmt(r.c[i]) : OC);
+        const dif = (r.final !== null && r.sis !== null) ? r3(r.final - r.sis) : null;
+        const sis = sup ? fmt(r.sis) + (dif ? ` <span class="${dif > 0 ? 'dif-pos' : 'dif-neg'}">(${dif > 0 ? '+' : ''}${fmt(dif)})</span>` : '') : OC;
+        return `
+          <tr>
+            <td>${r.corredor ? `<span class="cor">${esc(r.corredor)}</span>` : '—'}</td>
+            <td><div class="p-nome">${esc(r.descricao)}</div><div class="p-cod">${esc(r.codprod)}</div></td>
+            <td class="n">${cel(0)}</td>
+            <td class="n">${cel(1)}</td>
+            <td class="n">${cel(2)}</td>
+            <td class="n qt">${r.final === null ? '—' : (sup ? fmt(r.final) : OC)}</td>
+            <td class="n">${sis}</td>
+            <td><span class="pill ${cls[r.status]}">${esc(r.txt)}</span></td>
+          </tr>`;
+      }).join('');
+      $('compInfo').textContent = (linhas.length > 800 ? `Mostrando 800 de ${linhas.length}. ` : '') +
+        (sup ? '' : 'As quantidades ficam escondidas para não influenciar a recontagem. Ligue "Supervisor" no topo para ver tudo.');
+    }
+
+    /* ================= Acuracidade ================= */
+    function calcAcuracidade(cons, local) {
+      const linhas = [...cons.values()].filter(r => r.local === local && r.c[0] !== null && r.sis !== null);
+      const res = { local, itens: linhas.length, bateram: 0, finalTotal: 0, finalBateu: 0, corredores: {}, conferentes: {} };
+      const conf = nome => (res.conferentes[nome || '(sem nome)'] = res.conferentes[nome || '(sem nome)'] || { itens: 0, bateram: 0, contagens: 0, acertos: 0 });
+      for (const r of linhas) {
+        const bateu = iguais(r.c[0], r.sis);
+        if (bateu) res.bateram++;
+        if (r.final !== null) { res.finalTotal++; if (iguais(r.final, r.sis)) res.finalBateu++; }
+        const cor = r.corredor || '(sem corredor)';
+        res.corredores[cor] = res.corredores[cor] || { itens: 0, bateram: 0 };
+        res.corredores[cor].itens++;
+        if (bateu) res.corredores[cor].bateram++;
+        const c1 = conf(r.conf1);
+        c1.itens++;
+        if (bateu) c1.bateram++;
+      }
+      for (const r of cons.values()) {
+        if (r.local !== local || r.final === null) continue;
+        r.lanc.forEach((l, i) => {
+          if (!l) return;
+          const c = conf(l.usuario);
+          c.contagens++;
+          if (iguais(r.c[i], r.final)) c.acertos++;
+        });
+      }
+      res.pct = pct(res.bateram, res.itens);
+      res.pctFinal = pct(res.finalBateu, res.finalTotal);
+      return res;
+    }
+
+    const anteriorDe = (local, num) => historico
+      .filter(h => h.local === local && String(h.num) !== String(num || ''))
+      .sort((a, b) => b.data.localeCompare(a.data))[0] || null;
+
+    function barra(p) {
+      if (p === null || p === undefined) return '—';
+      const cor = p >= 95 ? 'var(--verde-medio)' : p >= 85 ? 'var(--laranja)' : 'var(--vermelho)';
+      return `<div class="barra"><div class="fundo"><i style="width:${Math.max(0, Math.min(100, p))}%;background:${cor}"></i></div><b>${fmtPct(p)}</b></div>`;
+    }
+
+    function variacao(atual, ant) {
+      if (atual === null || atual === undefined || ant === null || ant === undefined) return '—';
+      const d = atual - ant;
+      const seta = d > 0 ? '▲' : d < 0 ? '▼' : '';
+      return `<span class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${seta} ${Math.abs(d).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} p.p.</span>`;
+    }
+
+    function renderAcuracidade(cons) {
+      const local = localSel.value;
+      const a = calcAcuracidade(cons, local);
+      const ant = anteriorDe(local, $('numInvent').value);
+
+      $('acurResumo').innerHTML = `
+        <div class="destaque"><b>${fmtPct(a.pct)}</b><span>acuracidade da 1ª · ${a.bateram} de ${a.itens} itens</span></div>
+        <div class="destaque"><b>${fmtPct(a.pctFinal)}</b><span>quantidade final igual ao sistema</span></div>
+        <div class="destaque"><b>${ant ? variacao(a.pct, ant.pct) : '—'}</b><span>${ant ? `vs inventário nº ${esc(ant.num || '—')} (${fmtPct(ant.pct)})` : 'sem inventário anterior salvo'}</span></div>`;
+
+      const cors = Object.entries(a.corredores).sort((x, y) => x[0].localeCompare(y[0], 'pt-BR', { numeric: true }));
+      $('acurCorredor').innerHTML = cors.length ? cors.map(([nome, v]) => {
+        const p = pct(v.bateram, v.itens);
+        const va = ant && ant.corredores[nome];
+        return `<tr><td><span class="cor">${esc(nome)}</span></td><td class="n">${v.itens}</td><td>${barra(p)}</td><td class="n">${va ? variacao(p, pct(va.bateram, va.itens)) : '—'}</td></tr>`;
+      }).join('') : `<tr><td colspan="4" class="vazio">Aparece quando houver 1ª contagem de itens da planilha base.</td></tr>`;
+
+      const confs = Object.entries(a.conferentes).sort((x, y) => x[0].localeCompare(y[0], 'pt-BR'));
+      $('acurConferente').innerHTML = confs.length ? confs.map(([nome, v]) => {
+        const pc = pct(v.acertos, v.contagens);
+        const va = ant && ant.conferentes[nome];
+        return `<tr><td><b>${esc(nome)}</b></td><td class="n">${v.itens}</td><td>${v.itens ? barra(pct(v.bateram, v.itens)) : '—'}</td><td>${barra(pc)}</td><td class="n">${va ? variacao(pc, pct(va.acertos, va.contagens)) : '—'}</td></tr>`;
+      }).join('') : `<tr><td colspan="5" class="vazio">Sem dados ainda.</td></tr>`;
+
+      const hist = historico.filter(h => h.local === local).sort((x, y) => x.data.localeCompare(y.data));
+      $('acurHistorico').innerHTML = hist.length ? hist.map((h, i) => `
+        <tr><td><b>nº ${esc(h.num || '—')}</b></td><td>${new Date(h.data).toLocaleDateString('pt-BR')}</td><td class="n">${h.itens}</td><td>${barra(h.pct)}</td>
+        <td class="n">${i ? variacao(h.pct, hist[i - 1].pct) : '—'}</td>
+        <td><button type="button" class="btn-x" title="Tirar do histórico" onclick="removerHistorico(${i})">✕</button></td></tr>`).join('')
+        : `<tr><td colspan="6" class="vazio">Ao encerrar um inventário, os indicadores ficam guardados aqui.</td></tr>`;
+      renderAcuracidade.hist = hist;
+    }
+
+    function salvarHistorico(manual) {
+      const cons = consolidar();
+      const num = $('numInvent').value;
+      let salvos = 0;
+      for (const local of ['LOJA', 'LOGISTICA']) {
+        const a = calcAcuracidade(cons, local);
+        if (!a.itens) continue;
+        const id = `${num || 'sem-numero'}|${local}`;
+        historico = historico.filter(h => h.id !== id);
+        historico.push({ id, num, local, data: new Date().toISOString(), itens: a.itens, bateram: a.bateram, pct: a.pct, pctFinal: a.pctFinal, corredores: a.corredores, conferentes: a.conferentes });
+        salvos++;
+      }
+      try { localStorage.setItem(STORE_HIST, JSON.stringify(historico)); } catch (e) {}
+      if (manual) toast(salvos ? 'Indicadores salvos no histórico!' : 'Ainda não há dados para salvar.', !salvos);
+      renderAcuracidade(cons);
+    }
+
+    function removerHistorico(idx) {
+      const h = (renderAcuracidade.hist || [])[idx];
+      if (!h || !confirm(`Tirar o inventário nº ${h.num || '—'} do histórico?`)) return;
+      historico = historico.filter(x => x !== h);
+      try { localStorage.setItem(STORE_HIST, JSON.stringify(historico)); } catch (e) {}
+      renderAcuracidade(consolidar());
+    }
+
+    /* ================= Fechamento ================= */
+    function finaisDoLocal(cons, local) {
+      const ok = [], abertos = [];
+      for (const r of cons.values()) if (r.local === local) (r.final === null ? abertos : ok).push(r);
+      return { ok, abertos };
+    }
+
+    const vaiParaAjuste = r => r.final !== null && !iguais(r.final, r.sis ?? (r.final === 0 ? 0 : null));
+
+    function itensAjuste(cons, local) {
+      return [...cons.values()]
+        .filter(r => r.local === local && vaiParaAjuste(r))
+        .map(r => {
+          const sis = r.sis ?? 0;
+          const ajuste = r3(r.final - sis);
+          const fechadoNa = { ok1: '1ª', ok2: '2ª', ok3: '3ª' }[r.status] || '';
+          const confs = [...new Set(r.lanc.filter(Boolean).map(l => l.usuario).filter(Boolean))].join(', ');
+          return {
+            r, sis, ajuste, fechadoNa, confs,
+            tipo: ajuste > 0 ? 'ENTRADA (sobra)' : 'SAIDA (falta)',
+            obs: r.sis === null ? 'Produto sem saldo/cadastro na planilha base: conferir cadastro' : ''
+          };
+        })
+        .sort((a, b) => porCorredor(a.r, b.r));
+    }
+
+    function renderExportStatus(cons) {
+      const local = localSel.value;
+      const { ok, abertos } = finaisDoLocal(cons, local);
+      const aj = itensAjuste(cons, local);
+      const ent = aj.filter(a => a.ajuste > 0).length, sai = aj.length - ent;
+      const linhaAjuste = aj.length
+        ? `<br><b>${aj.length} produto(s) vão para ajuste de saldo</b> (${ent} entrada(s), ${sai} saída(s)) — lista na aba "Ajuste_Saldo" do relatório.`
+        : (ok.length ? '<br>Nenhum produto fechado precisa de ajuste de saldo até agora.' : '');
+      const el = $('statusExp');
+      if (!ok.length && !abertos.length) {
+        el.className = 'fechar-status';
+        el.textContent = `Nenhum item contado em ${local} ainda.`;
+      } else if (abertos.length) {
+        const f2 = abertos.filter(r => r.status === 'fila2').length, f3 = abertos.filter(r => r.status === 'fila3').length;
+        el.className = 'fechar-status pend';
+        el.innerHTML = `<b>${ok.length} itens fechados.</b> Ainda falta recontar ${f2} na 2ª e ${f3} na 3ª — eles ficam fora do arquivo do WinThor e do ajuste.${linhaAjuste}`;
+      } else {
+        el.className = 'fechar-status ok';
+        el.innerHTML = `<b>Tudo fechado em ${local}!</b> ${ok.length} itens prontos para o WinThor.${linhaAjuste}`;
+      }
+    }
+
+    function renderTudo() {
+      const cons = consolidar();
+      const cors = [...new Set(itens.map(i => i.corredor).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+      $('listaCorredores').innerHTML = cors.map(c => `<option value="${esc(c)}">`).join('');
+      renderConfig();
+      renderBanner(cons);
+      renderProgresso(cons);
+      renderLancamentos();
+      renderComparativo(cons);
+      renderAcuracidade(cons);
+      renderExportStatus(cons);
+    }
+
+    function ligarChips(id, set) {
+      $(id).querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+        $(id).querySelectorAll('.chip').forEach(x => x.classList.toggle('ativo', x === c));
+        set(c.dataset.f);
+      }));
+    }
+    ligarChips('chipsLanc', f => { filtroLanc = f; renderLancamentos(); });
+    ligarChips('chipsComp', f => { filtroComp = f; renderComparativo(consolidar()); });
+    $('buscaLanc').addEventListener('input', renderLancamentos);
+    $('buscaComp').addEventListener('input', () => renderComparativo(consolidar()));
+
+    document.querySelectorAll('.aba').forEach(a => a.addEventListener('click', () => {
+      document.querySelectorAll('.aba').forEach(x => x.classList.toggle('ativa', x === a));
+      document.querySelectorAll('.painel').forEach(p => p.classList.toggle('ativo', p.id === 'painel-' + a.dataset.aba));
+    }));
+
+    /* ================= SINCRONIZAÇÃO SUPABASE ================= */
+    let gravandoSQL = false;
+    let sincronizandoSQL = false;
+
+    function limparApagadosExpirados() {
+      const agora = Date.now();
+      for (const [k, exp] of apagadosRecentemente.entries()) {
+        if (exp <= agora) apagadosRecentemente.delete(k);
+      }
+    }
+
+    async function salvarNoSQLSilencioso() {
+      if (gravandoSQL) return;
+      const pendentes = itens.filter(i => !i.enviado);
+      if (!pendentes.length) return;
+
+      gravandoSQL = true;
+      const numPadrao = $('numInvent').value.trim() || null;
+
+      const rows = pendentes.map(i => ({
+        num_inventario: i.numInventario || numPadrao,
+        local: i.local,
+        corredor: i.corredor || '',
+        codprod: String(i.codprod),
+        codauxiliar: i.codauxiliar || '',
+        descricao: i.descricao || '',
+        contagem: Number(i.contagem),
+        qt: Number(i.qt),
+        qt_sistema_ref: i.qtSistemaRef !== null && i.qtSistemaRef !== undefined ? Number(i.qtSistemaRef) : null,
+        usuario: i.usuario || '',
+        data_hora: i.ts || new Date().toISOString()
+      }));
+
+      try {
+        const { data, error } = await sb.from('inventario_contagens').insert(rows).select('id');
+        if (!error && Array.isArray(data)) {
+          pendentes.forEach((item, idx) => {
+            item.enviado = true;
+            if (data[idx] && data[idx].id) item.dbId = data[idx].id;
+          });
+          salvarLocal();
+          renderBanner();
+          renderLancamentos();
+        }
+      } catch (err) {
+        // Silencioso
+      } finally {
+        gravandoSQL = false;
+      }
+    }
+
+    function chaveItemSQL(loc, codprod, contagem, qt, usuario) {
+      return `${loc}|${String(codprod)}|${Number(contagem)}|${r3(qt)}|${normNome(usuario)}`;
+    }
+
+    async function sincronizarComSQL() {
+      if (sincronizandoSQL) return;
+      sincronizandoSQL = true;
+      try {
+        limparApagadosExpirados();
+        await salvarNoSQLSilencioso();
+
+        if (!porCodProd.size) {
+          await buscarBaseDaAPI();
+        }
+
+        const num = $('numInvent').value.trim();
+        const local = localSel.value;
+
+        let q = sb.from('inventario_contagens').select('*').order('id', { ascending: true });
+        if (local) q = q.eq('local', local);
+        q = num ? q.eq('num_inventario', num) : q.is('num_inventario', null);
+
+        const { data: rows, error } = await q;
+        if (error || !Array.isArray(rows)) return;
+
+        const chavesBanco = new Set();
+        let alterou = false;
+
+        for (const r of rows) {
+          const codprod = String(r.codprod);
+          const contagem = Number(r.contagem || 1);
+          const loc = String(r.local || 'LOJA').toUpperCase();
+          const ts = r.data_hora ? new Date(r.data_hora).toISOString() : new Date().toISOString();
+          const usuario = r.usuario || '';
+          const qt = Number(r.qt);
+          const chave = chaveItemSQL(loc, codprod, contagem, qt, usuario);
+
+          chavesBanco.add(chave);
+
+          if (apagadosRecentemente.has(chave)) {
+            continue;
+          }
+
+          const existente = itens.find(i =>
+            (r.id && i.dbId === r.id) ||
+            (
+              i.local === loc &&
+              String(i.codprod) === codprod &&
+              i.contagem === contagem &&
+              r3(i.qt) === r3(qt) &&
+              normNome(i.usuario) === normNome(usuario)
+            )
+          );
+
+          if (!existente) {
+            itens.push({
+              id: seq++,
+              dbId: r.id || null,
+              contagem,
+              local: loc,
+              corredor: r.corredor ? String(r.corredor) : '',
+              codprod,
+              codauxiliar: r.codauxiliar ? String(r.codauxiliar) : '',
+              descricao: r.descricao || 'Produto',
+              qt,
+              qtSistemaRef: r.qt_sistema_ref !== null && r.qt_sistema_ref !== undefined ? Number(r.qt_sistema_ref) : null,
+              usuario,
+              numInventario: r.num_inventario !== null && r.num_inventario !== undefined ? String(r.num_inventario) : (num || null),
+              ts,
+              enviado: true
+            });
+            alterou = true;
+          } else if (!existente.dbId && r.id) {
+            existente.dbId = r.id;
+            existente.enviado = true;
+            alterou = true;
+          }
+        }
+
+        const antes = itens.length;
+        itens = itens.filter(i => {
+          if (!i.enviado) return true;
+          if (local && i.local !== local) return true;
+          const numItem = i.numInventario !== undefined && i.numInventario !== null ? String(i.numInventario).trim() : num;
+          if (numItem !== num) return true;
+          return chavesBanco.has(chaveItemSQL(i.local, i.codprod, i.contagem, i.qt, i.usuario));
+        });
+        if (itens.length !== antes) alterou = true;
+
+        if (alterou) {
+          salvarLocal();
+          renderTudo();
+        }
+      } catch (err) {
+        // Silencioso
+      } finally {
+        sincronizandoSQL = false;
+      }
+    }
+
+    setInterval(sincronizarComSQL, 5000);
+
+    /* ================= Exportação ================= */
+    function baixar(conteudo, nome, tipo) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+      link.download = nome;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+    }
+    const prefixo = () => `inventario_teruya${$('numInvent').value ? '_' + $('numInvent').value : ''}`;
+    const porCorredor = (a, b) => String(a.corredor).localeCompare(String(b.corredor), 'pt-BR', { numeric: true }) || a.codprod.localeCompare(b.codprod, 'pt-BR', { numeric: true });
+
+    function exportarCSVFinal() {
+      const local = localSel.value;
+      const { ok, abertos } = finaisDoLocal(consolidar(), local);
+      if (!ok.length) { toast(`Nenhum item de ${local} fechado ainda.`, true); return; }
+      if (abertos.length && !confirm(`${abertos.length} itens de ${local} ainda não fecharam e vão ficar FORA do arquivo.\nExportar mesmo assim?`)) return;
+      let csv = 'CODPROD;QT\n';
+      ok.sort((a, b) => a.codprod.localeCompare(b.codprod, 'pt-BR', { numeric: true }))
+        .forEach(r => { csv += `${r.codprod};${String(r3(r.final)).replace('.', ',')}\n`; });
+      baixar(csv, `${prefixo()}_${local}_FINAL_${hoje()}.csv`, 'text/csv;charset=utf-8;');
+    }
+
+    function exportarFilas() {
+      if (typeof XLSX === 'undefined') { toast('A biblioteca de planilhas não carregou.', true); return; }
+      const local = localSel.value;
+      const cons = [...consolidar().values()].filter(r => r.local === local);
+      const wb = XLSX.utils.book_new();
+      let total = 0;
+      [2, 3].forEach(n => {
+        const fila = cons.filter(r => r.status === 'fila' + n).sort(porCorredor);
+        total += fila.length;
+        const dados = fila.map(r => ({
+          CORREDOR: r.corredor, CODPROD: r.codprod, CODAUXILIAR: r.codauxiliar, DESCRICAO: r.descricao,
+          NAO_PODE_CONTAR: n === 2 ? (r.conf1 || '') : '', ['CONTAGEM_' + n]: ''
+        }));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dados.length ? dados : [{ CORREDOR: 'Nenhum item' }]), `${n}a contagem`);
+      });
+      if (!total) { toast('Nenhum item para recontar. Show!'); return; }
+      XLSX.writeFile(wb, `${prefixo()}_${local}_recontagem_${hoje()}.xlsx`);
+    }
+
+    function exportarRelatorio() {
+      if (typeof XLSX === 'undefined') { toast('A biblioteca de planilhas não carregou.', true); return; }
+      const cons = consolidar();
+      const situacao = [], acurCor = [], acurConf = [], ajuste = [];
+      for (const local of ['LOJA', 'LOGISTICA']) {
+        itensAjuste(cons, local).forEach(a => ajuste.push({
+          LOCAL: local, CORREDOR: a.r.corredor, CODPROD: a.r.codprod, CODAUXILIAR: a.r.codauxiliar, DESCRICAO: a.r.descricao,
+          QT_SISTEMA: a.sis, QT_CONTADA: a.r.final, AJUSTE: a.ajuste, TIPO_AJUSTE: a.tipo,
+          FECHADO_NA: a.fechadoNa, CONFERENTES: a.confs, OBS: a.obs
+        }));
+        [...cons.values()].filter(r => r.local === local).concat(naoContados(cons, local)).forEach(r => situacao.push({
+          LOCAL: r.local, CORREDOR: r.corredor, CODPROD: r.codprod, CODAUXILIAR: r.codauxiliar, DESCRICAO: r.descricao,
+          CONTAGEM_1: r.c[0], CONF_1: r.lanc[0] ? r.lanc[0].usuario : '',
+          CONTAGEM_2: r.c[1], CONF_2: r.lanc[1] ? r.lanc[1].usuario : '',
+          CONTAGEM_3: r.c[2], CONF_3: r.lanc[2] ? r.lanc[2].usuario : '',
+          QT_FINAL: r.final, QT_SISTEMA: r.sis,
+          DIFERENCA: (r.final !== null && r.sis !== null) ? r3(r.final - r.sis) : null, SITUACAO: r.txt,
+          VAI_PARA_AJUSTE: r.status === 'nc' ? 'NAO CONTADO' : r.final === null ? 'AGUARDANDO RECONTAGEM' : (vaiParaAjuste(r) ? 'SIM' : 'NAO')
+        }));
+        const a = calcAcuracidade(cons, local);
+        Object.entries(a.corredores).forEach(([nome, v]) => acurCor.push({ LOCAL: local, CORREDOR: nome, ITENS: v.itens, BATERAM: v.bateram, ACURACIDADE_PCT: r3(pct(v.bateram, v.itens) ?? 0) }));
+        Object.entries(a.conferentes).forEach(([nome, v]) => acurConf.push({ LOCAL: local, CONFERENTE: nome, ITENS_1A: v.itens, ACURACIDADE_PCT: v.itens ? r3(pct(v.bateram, v.itens)) : null, CONTAGENS: v.contagens, ACERTO_PCT: v.contagens ? r3(pct(v.acertos, v.contagens)) : null }));
+      }
+      const lanc = itens.map(i => ({ ID: i.id, CONTAGEM: i.contagem, LOCAL: i.local, CORREDOR: i.corredor, CODPROD: i.codprod, CODAUXILIAR: i.codauxiliar, DESCRICAO: i.descricao, QT: i.qt, CONFERENTE: i.usuario, DATA_HORA: i.ts, ENVIADO_NUVEM: i.enviado ? 'S' : 'N' }));
+      const wb = XLSX.utils.book_new();
+      const aba = (d, n) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(d.length ? d : [{}]), n);
+      if (ajuste.length) {
+        const ent = ajuste.filter(a => a.AJUSTE > 0), sai = ajuste.filter(a => a.AJUSTE < 0);
+        ajuste.push({}, { DESCRICAO: 'TOTAL ENTRADAS (sobras)', AJUSTE: r3(ent.reduce((s, a) => s + a.AJUSTE, 0)), TIPO_AJUSTE: `${ent.length} produto(s)` },
+          { DESCRICAO: 'TOTAL SAIDAS (faltas)', AJUSTE: r3(sai.reduce((s, a) => s + a.AJUSTE, 0)), TIPO_AJUSTE: `${sai.length} produto(s)` });
+      } else {
+        ajuste.push({ DESCRICAO: 'Nenhum produto fechado com diferença de saldo.' });
+      }
+      aba(ajuste, 'Ajuste_Saldo'); aba(situacao, 'Situacao'); aba(lanc, 'Lancamentos'); aba(acurCor, 'Acuracidade_Corredor'); aba(acurConf, 'Acuracidade_Conferente');
+      XLSX.writeFile(wb, `${prefixo()}_relatorio_${hoje()}.xlsx`);
+    }
+
+    async function limparSessao() {
+      const num = $('numInvent').value.trim();
+      const local = localSel.value;
+      const pend = itens.filter(i => !i.enviado).length;
+
+      const msg =
+        (pend ? `Atenção: ${pend} lançamentos ainda NÃO foram enviados ao Supabase.\n\n` : '') +
+        `Encerrar o inventário ${num ? `nº ${num} ` : ''}(${local})?\n` +
+        `Isso vai salvar a acuracidade no histórico, apagar os lançamentos deste ${local} no Supabase e limpar este aparelho.`;
+
+      if (!confirm(msg)) return;
+      if (!confirm('Tem certeza que deseja encerrar e apagar os dados deste inventário/local na nuvem? Não dá para desfazer.')) return;
+
+      if (itens.length) salvarHistorico(false);
+
+      try {
+        let q = sb.from('inventario_contagens').delete().eq('local', local);
+        q = num ? q.eq('num_inventario', num) : q.is('num_inventario', null);
+        const { error } = await q;
+        if (error) throw error;
+      } catch (err) {
+        toast(`Aviso: não apagou no Supabase (${err.message}). Limpando este aparelho mesmo assim.`, true);
+      }
+
+      itens = itens.filter(i => !(i.local === local && String(i.numInventario || $('numInvent').value.trim() || '') === String(num || '')));
+      if (!num) {
+        itens = itens.filter(i => i.local !== local);
+      }
+      if (!itens.length) seq = 1;
+
+      registrosOriginais = [];
+      porCodProd.clear();
+      porCodAux.clear();
+      apagadosRecentemente.clear();
+      try {
+        localStorage.removeItem(STORE);
+        localStorage.removeItem(STORE_BASE);
+      } catch (e) {}
+
+      fileInput.value = '';
+      corInput.value = '';
+      $('numInvent').value = '';
+      nota($('statusBase'), 'Colunas: CODPROD, CODAUXILIAR, DESCRICAO, QT_LOJA, QT_LOGISTICA, DTEXCLUSAO.');
+      $('config').open = true;
+      selecionarContagem(1);
+      toast('Inventário encerrado e dados removidos do Supabase!');
+    }
+
+    /* ================= Início ================= */
+    carregarLocal();
+    if (!$('usuario').value.trim() || !porCodProd.size) $('config').open = true;
+    selecionarContagem(contagemAtual);
+    sincronizarComSQL();
+  </script>
+</body>
+</html>
