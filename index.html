@@ -123,6 +123,7 @@
     .nota.ok { color: var(--verde-medio); font-weight: 700; }
     .nota.err { color: var(--vermelho); font-weight: 700; }
     .btn-link { background: none; color: var(--verde); font-weight: 700; font-size: 13px; text-decoration: underline; padding: 0; }
+    .acoes-config { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
 
     /* ================= Seletor de contagem ================= */
     .contagens { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 16px; }
@@ -401,8 +402,9 @@
             <label class="rot" for="apiUrl">Projeto Supabase (URL)</label>
             <input type="text" id="apiUrl" readonly>
           </div>
-          <div style="display:flex; align-items:flex-end">
+          <div class="acoes-config">
             <button type="button" class="btn-link" onclick="testarConexaoAPI()">Testar conexão</button>
+            <button type="button" class="btn-link" onclick="recarregarBaseDaNuvem()">Recarregar base</button>
           </div>
           <p class="nota toda" id="statusApi" style="margin-top:-6px"></p>
         </div>
@@ -589,6 +591,9 @@
     let filtroLanc = 'atual';
     let filtroComp = '';
 
+    let carregandoBase = false;
+    let baseCarregadaDaNuvem = false;
+
     const $ = id => document.getElementById(id);
     const fileInput = $('arquivoBase');
     const corInput = $('corredor');
@@ -622,6 +627,7 @@
     const normCorredor = s => String(s || '').trim().toUpperCase();
     const supervisor = () => supChk.checked;
     const OC = '<span class="oc">•••</span>';
+    const esperar = ms => new Promise(r => setTimeout(r, ms));
 
     function toast(msg, erro) {
       const t = $('toast');
@@ -673,6 +679,25 @@
       } catch (e) { /* armazenamento indisponível */ }
     }
 
+    function salvarBaseNoCache(lista) {
+      try {
+        // Guarda versão compacta para caber melhor no localStorage do celular
+        const compacta = lista.map(r => [
+          r.CODPROD,
+          r.CODAUXILIAR || '',
+          r.DESCRICAO || '',
+          r.QT_LOJA || 0,
+          r.QT_LOGISTICA || 0,
+          r.DTEXCLUSAO || ''
+        ]);
+        localStorage.setItem(STORE_BASE, JSON.stringify(compacta));
+      } catch (e) {
+        // No celular o localStorage (~5MB) pode estourar com ~29 mil itens;
+        // limpa cache parcial antigo e mantém a base completa em memória.
+        try { localStorage.removeItem(STORE_BASE); } catch (_) {}
+      }
+    }
+
     function carregarLocal() {
       try {
         const raw = localStorage.getItem(STORE);
@@ -692,7 +717,22 @@
         const h = localStorage.getItem(STORE_HIST);
         if (h) historico = JSON.parse(h) || [];
         const base = localStorage.getItem(STORE_BASE);
-        if (base) { registrosOriginais = JSON.parse(base); indexarBase(true); }
+        if (base) {
+          const parsed = JSON.parse(base);
+          if (Array.isArray(parsed) && parsed.length) {
+            registrosOriginais = Array.isArray(parsed[0])
+              ? parsed.map(a => ({
+                  CODPROD: a[0],
+                  CODAUXILIAR: a[1],
+                  DESCRICAO: a[2],
+                  QT_LOJA: a[3],
+                  QT_LOGISTICA: a[4],
+                  DTEXCLUSAO: a[5]
+                }))
+              : parsed;
+            indexarBase(true);
+          }
+        }
       } catch (e) { /* armazenamento indisponível */ }
     }
 
@@ -700,9 +740,13 @@
     async function testarConexaoAPI() {
       nota($('statusApi'), 'Testando conexão com Supabase...');
       try {
-        const { error } = await sb.from('inventario_contagens').select('id').limit(1);
-        if (error) throw error;
-        nota($('statusApi'), 'Conectado ao Supabase! Tabelas prontas.', 'ok');
+        const [{ error: errCont }, { count, error: errBase }] = await Promise.all([
+          sb.from('inventario_contagens').select('id').limit(1),
+          sb.from('inventario_base').select('codprod', { count: 'exact', head: true })
+        ]);
+        if (errCont) throw errCont;
+        if (errBase) throw errBase;
+        nota($('statusApi'), `Conectado ao Supabase! Base na nuvem: ${(count ?? 0).toLocaleString('pt-BR')} produto(s).`, 'ok');
       } catch (err) {
         nota($('statusApi'), `Não conectou: ${err.message}`, 'err');
       }
@@ -734,38 +778,96 @@
       const linhas = Array.from(mapa.values());
       if (!linhas.length) return;
 
+      carregandoBase = true;
       try {
         nota($('statusApi'), `Enviando ${linhas.length.toLocaleString('pt-BR')} produtos para o Supabase...`);
-        await sb.from('inventario_base').delete().neq('codprod', '__inexistente__');
+        const { error: delErr } = await sb.from('inventario_base').delete().neq('codprod', '__inexistente__');
+        if (delErr) throw delErr;
 
         const LOTE = 500;
         for (let i = 0; i < linhas.length; i += LOTE) {
           const chunk = linhas.slice(i, i + LOTE);
-          const { error } = await sb.from('inventario_base').upsert(chunk, { onConflict: 'codprod' });
-          if (error) throw error;
+          let ok = false;
+          let ultimoErro = null;
+          for (let tent = 1; tent <= 3; tent++) {
+            const { error } = await sb.from('inventario_base').upsert(chunk, { onConflict: 'codprod' });
+            if (!error) { ok = true; break; }
+            ultimoErro = error;
+            await esperar(500 * tent);
+          }
+          if (!ok) throw ultimoErro;
+          const enviados = Math.min(i + LOTE, linhas.length);
+          nota($('statusApi'), `Enviando base para o Supabase... ${enviados.toLocaleString('pt-BR')} / ${linhas.length.toLocaleString('pt-BR')}`);
         }
+        baseCarregadaDaNuvem = true;
         nota($('statusApi'), `✓ Base sincronizada com Supabase (${linhas.length.toLocaleString('pt-BR')} produtos).`, 'ok');
       } catch (err) {
         nota($('statusApi'), `Aviso ao salvar base na nuvem: ${err.message}`, 'err');
+      } finally {
+        carregandoBase = false;
       }
     }
 
-    async function buscarBaseDaAPI() {
+    async function buscarBaseDaAPI(forcar = false) {
+      if (carregandoBase) return;
+      if (baseCarregadaDaNuvem && !forcar) return;
+
+      carregandoBase = true;
       try {
+        // Descobre quantos produtos existem na tabela do Supabase para conferir integridade
+        const { count: totalNuvem, error: countErr } = await sb
+          .from('inventario_base')
+          .select('codprod', { count: 'exact', head: true });
+
+        if (countErr) {
+          nota($('statusApi'), `Erro ao consultar base na nuvem: ${countErr.message}`, 'err');
+          return;
+        }
+
+        if (!totalNuvem) {
+          baseCarregadaDaNuvem = true;
+          return;
+        }
+
+        // Se já temos exatamente a mesma quantidade em memória, não precisa baixar de novo
+        if (!forcar && registrosOriginais.length === totalNuvem) {
+          baseCarregadaDaNuvem = true;
+          return;
+        }
+
         const todos = [];
         const PAGINA = 1000;
         let inicio = 0;
         let incluirExclRemoto = null;
 
-        while (true) {
-          const { data, error } = await sb
-            .from('inventario_base')
-            .select('codprod, codauxiliar, descricao, qt_loja, qt_logistica, dtexclusao, incluir_excluidos')
-            .range(inicio, inicio + PAGINA - 1);
+        while (inicio < totalNuvem) {
+          const fim = Math.min(inicio + PAGINA - 1, totalNuvem - 1);
+          let paginaDados = null;
+          let ultimoErro = null;
 
-          if (error || !data || !data.length) break;
+          // Até 4 tentativas por página para não parar no meio em rede 4G/Wi-Fi instável
+          for (let tent = 1; tent <= 4; tent++) {
+            const { data, error } = await sb
+              .from('inventario_base')
+              .select('codprod, codauxiliar, descricao, qt_loja, qt_logistica, dtexclusao, incluir_excluidos')
+              .order('codprod', { ascending: true })
+              .range(inicio, fim);
 
-          for (const r of data) {
+            if (!error && Array.isArray(data)) {
+              paginaDados = data;
+              break;
+            }
+            ultimoErro = error;
+            await esperar(600 * tent);
+          }
+
+          if (!paginaDados) {
+            nota($('statusBase'), `Falha ao baixar base (${todos.length.toLocaleString('pt-BR')} de ${totalNuvem.toLocaleString('pt-BR')}). Toque em "Recarregar base".`, 'err');
+            if (ultimoErro) nota($('statusApi'), `Erro de rede na base: ${ultimoErro.message}`, 'err');
+            return;
+          }
+
+          for (const r of paginaDados) {
             if (incluirExclRemoto === null && typeof r.incluir_excluidos === 'boolean') {
               incluirExclRemoto = r.incluir_excluidos;
             }
@@ -779,7 +881,9 @@
             });
           }
 
-          if (data.length < PAGINA) break;
+          nota($('statusBase'), `Baixando base da nuvem... ${todos.length.toLocaleString('pt-BR')} / ${totalNuvem.toLocaleString('pt-BR')} produtos`);
+
+          if (paginaDados.length < PAGINA) break;
           inicio += PAGINA;
         }
 
@@ -788,10 +892,20 @@
           if (typeof incluirExclRemoto === 'boolean') {
             $('incluirExcluidos').checked = incluirExclRemoto;
           }
-          try { localStorage.setItem(STORE_BASE, JSON.stringify(registrosOriginais)); } catch (_) {}
+          salvarBaseNoCache(registrosOriginais);
           indexarBase(false);
+          baseCarregadaDaNuvem = true;
         }
-      } catch (_) {}
+      } catch (err) {
+        nota($('statusApi'), `Erro ao baixar base: ${err.message}`, 'err');
+      } finally {
+        carregandoBase = false;
+      }
+    }
+
+    function recarregarBaseDaNuvem() {
+      baseCarregadaDaNuvem = false;
+      buscarBaseDaAPI(true);
     }
 
     /* ================= Planilha base ================= */
@@ -823,7 +937,7 @@
         }
       });
       nota($('statusBase'), porCodProd.size
-        ? `✓ ${porCodProd.size.toLocaleString('pt-BR')} produtos ${doCache ? 'recuperados deste aparelho' : 'carregados'}.`
+        ? `✓ ${porCodProd.size.toLocaleString('pt-BR')} produtos ${doCache ? 'recuperados do cache (conferindo nuvem...)' : 'carregados'}.`
         : 'Nenhum produto válido na planilha.', porCodProd.size ? 'ok' : 'err');
       renderTudo();
     }
@@ -840,7 +954,7 @@
           const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
           registrosOriginais = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
           if (!registrosOriginais.length) { nota($('statusBase'), 'A planilha veio vazia.', 'err'); return; }
-          try { localStorage.setItem(STORE_BASE, JSON.stringify(registrosOriginais)); } catch (e2) {}
+          salvarBaseNoCache(registrosOriginais);
           indexarBase(false);
           await enviarBaseParaAPI();
         } catch (err) {
@@ -1708,6 +1822,29 @@
       return `${loc}|${String(codprod)}|${Number(contagem)}|${r3(qt)}|${normNome(usuario)}`;
     }
 
+    async function buscarTodasContagensDaAPI(num, local) {
+      const todas = [];
+      const PAGINA = 1000;
+      let inicio = 0;
+
+      while (true) {
+        let q = sb.from('inventario_contagens').select('*').order('id', { ascending: true });
+        if (local) q = q.eq('local', local);
+        q = num ? q.eq('num_inventario', num) : q.is('num_inventario', null);
+
+        const { data, error } = await q.range(inicio, inicio + PAGINA - 1);
+        if (error || !Array.isArray(data)) {
+          return { rows: null, completo: false };
+        }
+
+        todas.push(...data);
+        if (data.length < PAGINA) {
+          return { rows: todas, completo: true };
+        }
+        inicio += PAGINA;
+      }
+    }
+
     async function sincronizarComSQL() {
       if (sincronizandoSQL) return;
       sincronizandoSQL = true;
@@ -1715,19 +1852,15 @@
         limparApagadosExpirados();
         await salvarNoSQLSilencioso();
 
-        if (!porCodProd.size) {
-          await buscarBaseDaAPI();
+        if (!baseCarregadaDaNuvem && !carregandoBase) {
+          buscarBaseDaAPI(false);
         }
 
         const num = $('numInvent').value.trim();
         const local = localSel.value;
 
-        let q = sb.from('inventario_contagens').select('*').order('id', { ascending: true });
-        if (local) q = q.eq('local', local);
-        q = num ? q.eq('num_inventario', num) : q.is('num_inventario', null);
-
-        const { data: rows, error } = await q;
-        if (error || !Array.isArray(rows)) return;
+        const { rows, completo } = await buscarTodasContagensDaAPI(num, local);
+        if (!Array.isArray(rows)) return;
 
         const chavesBanco = new Set();
         let alterou = false;
@@ -1783,15 +1916,17 @@
           }
         }
 
-        const antes = itens.length;
-        itens = itens.filter(i => {
-          if (!i.enviado) return true;
-          if (local && i.local !== local) return true;
-          const numItem = i.numInventario !== undefined && i.numInventario !== null ? String(i.numInventario).trim() : num;
-          if (numItem !== num) return true;
-          return chavesBanco.has(chaveItemSQL(i.local, i.codprod, i.contagem, i.qt, i.usuario));
-        });
-        if (itens.length !== antes) alterou = true;
+        if (completo) {
+          const antes = itens.length;
+          itens = itens.filter(i => {
+            if (!i.enviado) return true;
+            if (local && i.local !== local) return true;
+            const numItem = i.numInventario !== undefined && i.numInventario !== null ? String(i.numInventario).trim() : num;
+            if (numItem !== num) return true;
+            return chavesBanco.has(chaveItemSQL(i.local, i.codprod, i.contagem, i.qt, i.usuario));
+          });
+          if (itens.length !== antes) alterou = true;
+        }
 
         if (alterou) {
           salvarLocal();
@@ -1918,6 +2053,7 @@
       porCodProd.clear();
       porCodAux.clear();
       apagadosRecentemente.clear();
+      baseCarregadaDaNuvem = false;
       try {
         localStorage.removeItem(STORE);
         localStorage.removeItem(STORE_BASE);
