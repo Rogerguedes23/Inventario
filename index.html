@@ -1535,7 +1535,7 @@
       const out = [];
       for (const p of porCodProd.values()) {
         const sis = local === 'LOJA' ? p.qtLoja : p.qtLogistica;
-        if (sis > 0 && !cons.has(local + '|' + p.codprod)) {
+        if (!cons.has(local + '|' + p.codprod)) {
           out.push({ local, corredor: '', codprod: p.codprod, codauxiliar: p.codauxiliar, descricao: p.descricao, sis, c: [null, null, null], lanc: [null, null, null], final: null, status: 'nc', grupo: 'nc', txt: 'Não contado' });
         }
       }
